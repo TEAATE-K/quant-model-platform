@@ -1,6 +1,6 @@
 # A 股多因子模型
 
-**[打开网页](https://teaate-k.github.io/-/multifactor.html)**
+**[打开网页](https://teaate-k.github.io/quant-model-platform/multifactor.html)**
 
 用因子模型解释 A 股收益，并对股票排序预测的交互网页。全部计算在浏览器里完成，行情数据按需在线获取，无需安装。
 
