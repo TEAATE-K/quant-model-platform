@@ -1,0 +1,804 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>A 股多因子模型</title><meta name="description" content="在浏览器里做 A 股三因子、五因子回归，自选因子搭建多因子模型并给出预测">
+<style>:root{--bg:#eef1f4;--sf:#fff;--sf2:#f6f8fa;--ink:#15202b;--ink2:#53616f;--ink3:#7b8895;--ln:#d9dfe5;--ac:#1c4f9c;--ac2:#e4ecf8;--up:#c9302f;--dn:#0b7a3b;--warn:#8a5a00;--warnbg:#fdf3dc;
+--s1:#257de0;--s2:#f47230;--s3:#00b894;--s4:#f2a600;--s5:#ee7fac;--mut:#9aa5b1;--neg:37,125,224;--pos:220,60,61;
+--sans:"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC","Source Han Sans SC",system-ui,sans-serif;--math:"Cambria Math","STIX Two Math","Times New Roman","Songti SC",serif;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#11161b;--sf:#191f25;--sf2:#20272e;--ink:#e9eef2;--ink2:#a9b5c0;--ink3:#84919d;--ln:#303942;--ac:#7fb0f5;--ac2:#22324a;--up:#f27a79;--dn:#4cc07a;--warn:#f0c063;--warnbg:#3a2f16;--s1:#338ced;--s2:#e76624;--s3:#00a888;--s4:#d28e05;--s5:#e24d8b;--mut:#6d7984;color-scheme:dark}}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.65 var(--sans);font-variant-numeric:tabular-nums;-webkit-text-size-adjust:100%}
+.wrap{max-width:1180px;margin:0 auto;padding:0 20px}
+header{padding:26px 0 14px}h1{font-size:25px;line-height:1.3;margin:0;font-weight:700}h2{font-size:18px;margin:0 0 4px;line-height:1.4}h3{font-size:15px;margin:0 0 8px}
+p{margin:0 0 10px}.sub{color:var(--ink2);margin:4px 0 0;max-width:46em}.note{color:var(--ink2);font-size:13px;line-height:1.6;max-width:62em}.note b{color:var(--ink)}
+a{color:var(--ac)}
+.pool{display:flex;gap:8px 18px;align-items:center;flex-wrap:wrap;background:var(--sf);border:1px solid var(--ln);border-radius:8px;padding:10px 14px}
+.pool .t{flex:1 1 300px;min-width:0}.pool .t b{font-weight:600}.bar{height:4px;background:var(--ln);border-radius:2px;overflow:hidden;flex:1 0 100%}.bar i{display:block;height:100%;width:0;background:var(--ac);transition:width .2s}
+nav{position:sticky;top:0;z-index:5;background:var(--bg);margin-top:14px;border-bottom:1px solid var(--ln)}
+nav .wrap{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none}nav button{border:0;background:none;color:var(--ink2);font:inherit;font-weight:600;padding:12px 14px 10px;border-bottom:3px solid transparent;white-space:nowrap;cursor:pointer}nav button[aria-selected=true]{color:var(--ac);border-color:var(--ac)}
+main.wrap{padding-top:18px;padding-bottom:30px}
+section.card{background:var(--sf);border:1px solid var(--ln);border-radius:8px;padding:18px 20px;margin-bottom:16px;min-width:0}
+.row{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:flex-end}.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.two>*{min-width:0}
+label.f{display:grid;gap:3px;font-size:13px;color:var(--ink2)}
+input,select,textarea{font:inherit;color:var(--ink);background:var(--sf);border:1px solid var(--ln);border-radius:6px;padding:7px 9px;min-height:38px;max-width:100%}input[type=checkbox]{min-height:0;width:16px;height:16px;margin:0;accent-color:var(--ac)}input[type=number]{width:92px}textarea{width:100%;min-height:92px}
+button.b{font:inherit;font-weight:600;border:1px solid var(--ln);background:var(--sf);color:var(--ink);border-radius:6px;padding:7px 14px;min-height:38px;cursor:pointer;white-space:nowrap}button.b:hover{border-color:var(--ac)}button.p{background:var(--ac);border-color:var(--ac);color:var(--sf)}button.b:disabled{opacity:.5;cursor:default}
+button.s{padding:3px 10px;min-height:30px;font-size:13px;font-weight:500}button.s[aria-pressed=true]{background:var(--ac2);border-color:var(--ac);color:var(--ac)}
+:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.eq{font-family:var(--math);font-size:19px;line-height:1.9;padding:10px 14px;background:var(--sf2);border-left:3px solid var(--ac);overflow-x:auto;margin:10px 0}.eq i{font-style:italic}.eq sub{font-size:.68em}.eq .k{font-family:var(--sans);font-size:14px;font-weight:600}
+.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}table{border-collapse:collapse;width:100%;font-size:14px}th,td{padding:7px 10px;border-bottom:1px solid var(--ln);text-align:left;vertical-align:top}th{font-weight:600;color:var(--ink2);font-size:13px;white-space:nowrap}td.n,th.n{text-align:right;white-space:nowrap}tbody tr:last-child td{border-bottom:0}tr.hit td{background:var(--ac2)}tr.go{cursor:pointer}tr.go:hover td{background:var(--sf2)}
+.up{color:var(--up)}.dn{color:var(--dn)}.mu{color:var(--ink3)}
+.kv{display:flex;flex-wrap:wrap;gap:12px 30px;margin:12px 0}.kv div{min-width:92px}.kv span{display:block;font-size:13px;color:var(--ink2)}.kv b{font-size:20px;font-weight:600;line-height:1.35}
+.msg{padding:9px 13px;border-radius:6px;background:var(--warnbg);color:var(--warn);font-size:14px;margin:10px 0}.msg.i{background:var(--ac2);color:var(--ink)}
+.lg{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13px;color:var(--ink2);margin:4px 0}.lg i{display:inline-block;width:14px;height:3px;border-radius:2px;margin-right:6px;vertical-align:middle}
+.ch{position:relative;touch-action:pan-y}.ch svg{display:block;width:100%;overflow:visible}.ch text{fill:var(--ink3);font-size:12px;font-family:var(--sans)}.ch .gl{stroke:var(--ln);stroke-width:1}.ch .z{stroke:var(--ink3);stroke-width:1}
+.tip{position:absolute;pointer-events:none;background:var(--sf);border:1px solid var(--ln);box-shadow:0 3px 12px #0002;border-radius:6px;padding:7px 10px;font-size:12.5px;line-height:1.55;white-space:nowrap;z-index:4}
+.grid23{display:grid;grid-template-columns:auto repeat(3,minmax(0,1fr));gap:4px;font-size:13px}.grid23>div{padding:8px;background:var(--sf2);border-radius:4px;min-width:0}.grid23>.h{background:none;color:var(--ink2);font-weight:600;padding:4px 8px}.grid23 b{display:block}
+.cat{border-top:1px solid var(--ln);padding:10px 0}.cat summary{cursor:pointer;font-weight:600;display:flex;gap:10px;align-items:baseline}.cat summary::before{content:"▸";color:var(--ink3);width:1em}.cat[open] summary::before{content:"▾"}.cat summary span{font-weight:400;color:var(--ink2);font-size:13px}
+.ft td{padding:6px 8px}.ft td:first-child{width:28px}.ft .d{color:var(--ink2);font-size:13px}.ft input[type=number]{width:70px;min-height:30px;padding:2px 6px}.ft label{cursor:pointer;font-weight:500}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.chip{display:inline-flex;align-items:center;gap:6px;background:var(--ac2);border-radius:14px;padding:2px 6px 2px 12px;font-size:13px}.chip button{border:0;background:none;color:var(--ink2);cursor:pointer;font-size:15px;line-height:1;padding:4px 6px}
+.sg{position:relative}.sg ul{position:absolute;z-index:6;left:0;top:100%;margin:2px 0 0;padding:4px;list-style:none;background:var(--sf);border:1px solid var(--ln);border-radius:6px;min-width:200px;box-shadow:0 4px 14px #0002}.sg li{padding:6px 10px;cursor:pointer;border-radius:4px;white-space:nowrap}.sg li:hover,.sg li.on{background:var(--ac2)}
+.heat{border-collapse:separate;border-spacing:2px;width:auto}.heat td,.heat th{border:0;padding:4px 6px;text-align:center;font-size:12px;min-width:44px}.heat th:first-child{text-align:right}
+dialog{border:1px solid var(--ln);border-radius:10px;background:var(--sf);color:var(--ink);padding:20px;width:min(620px,calc(100vw - 24px));max-height:88vh;overflow:auto}dialog::backdrop{background:#0007}
+.stack{display:grid;gap:14px}footer.wrap{color:var(--ink2);font-size:13px;padding-bottom:40px}
+.demo{background:var(--warn);color:var(--sf);font-weight:600;border-radius:4px;padding:1px 8px;font-size:13px}
+@media(max-width:760px){.wrap{padding:0 12px}.two{grid-template-columns:minmax(0,1fr)}section.card{padding:14px 13px}h1{font-size:21px}header{padding-top:18px}.eq{font-size:17px}nav button{padding:11px 10px 9px}.ft .d{display:none}th,td{padding:6px 7px}.grid23>div{padding:6px;font-size:12px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+section.card>:last-child,section.card>p.note:last-child{margin-bottom:0}
+</style></head><body>
+<div class="wrap"><header><h1>A 股多因子模型 <span class="demo" id="demo" hidden>模拟数据，不是真实行情</span></h1><p class="sub">三因子、五因子回归，52 个因子自由组合，按历史样本外表现给出预测。</p></header>
+<div class="pool"><div class="t" id="pstat" role="status">正在准备数据</div><button class="b" id="pbtn">更换股票池</button><div class="bar" id="pbar" hidden><i></i></div></div><div id="perr"></div></div>
+<nav><div class="wrap" role="tablist"><button role="tab" data-t="classic" aria-selected="true">三因子 / 五因子</button><button role="tab" data-t="data" aria-selected="false">股票数据</button><button role="tab" data-t="build" aria-selected="false">自建多因子</button><button role="tab" data-t="pred" aria-selected="false">预测结果</button><button role="tab" data-t="doc" aria-selected="false">方法说明</button></div></nav>
+<main class="wrap">
+<div id="t-classic">
+ <section class="card"><h2>传统因子模型</h2><p class="note">先用股票池构造因子收益，再把一只股票的超额收益对这些因子做回归，看它的涨跌有多少能被解释。</p>
+  <div class="row"><label class="f sg">股票（代码、名称或拼音首字母）<input id="c-code" autocomplete="off" size="14"><ul hidden></ul></label>
+  <label class="f">开始<input type="date" id="c-a"></label><label class="f">结束<input type="date" id="c-b"></label>
+  <label class="f">收益频率<select id="c-freq"><option value="D">日</option><option value="W" selected>周</option><option value="M">月</option></select></label>
+  <label class="f">市场收益<select id="c-mkt"><option value="pool">股票池市值加权</option><option value="hs300">沪深300指数</option></select></label>
+  <label class="f">无风险利率（年，%）<input type="number" id="c-rf" value="1.5" step="0.1" min="0" max="10"></label>
+  <button class="b p" id="c-run">回归</button></div>
+  <div class="seg" id="c-model" style="margin-top:14px"></div><div class="eq" id="c-eq"></div><div id="c-msg"></div></section>
+ <div id="c-out"></div></div>
+<div id="t-data" hidden>
+ <section class="card"><h2>查询股票数据</h2><p class="note">输入任意 A 股，选时间段。可以连续添加最多 5 只来对比。</p>
+  <div class="row"><label class="f sg">股票（代码、名称或拼音首字母）<input id="d-code" autocomplete="off" size="16" placeholder="如 600519 或 gzmt"><ul hidden></ul></label>
+  <label class="f">开始<input type="date" id="d-a"></label><label class="f">结束<input type="date" id="d-b"></label><button class="b p" id="d-run">获取数据</button></div>
+  <div class="seg" id="d-per" style="margin-top:12px"></div><div class="chips" id="d-chips"></div><div id="d-msg"></div></section>
+ <div id="d-out"></div></div>
+<div id="t-build" hidden>
+ <section class="card"><h2>选择因子</h2><p class="note">勾选任意因子组成模型。IC 是因子值与下一期收益的排名相关，在当前股票池全部历史上计算。<b>不要只挑 IC 最高的</b>：52 个因子里总有几个是碰巧显著的，“预测结果”里的滚动检验才算数。</p>
+  <div class="seg" id="b-pre"></div><div class="eq" id="b-eq"></div><div id="b-cats"></div></section>
+ <section class="card"><h2>组合方式</h2>
+  <div class="row"><label class="f">预测未来<select id="b-H"><option value="5">5 个交易日</option><option value="10">10 个交易日</option><option value="20" selected>20 个交易日</option><option value="60">60 个交易日</option></select></label>
+  <label class="f">因子权重<select id="b-m"><option value="equal">等权（按预期方向）</option><option value="manual">自己设权重</option><option value="ic" selected>滚动 IC 加权</option><option value="icir">滚动 ICIR 加权</option><option value="ridge">滚动岭回归</option></select></label>
+  <label class="f">训练窗口（期）<input type="number" id="b-L" value="36" min="12" max="200"></label>
+  <label class="f" id="b-lamw">岭惩罚 λ<input type="number" id="b-lam" value="0.1" min="0.001" step="0.05"></label>
+  <label class="f">分组数<select id="b-G"><option>3</option><option selected>5</option><option>10</option></select></label>
+  <label class="f">换仓成本（双边，%）<input type="number" id="b-cost" value="0.2" min="0" step="0.05"></label>
+  <label class="f"><span>市值中性化</span><span style="display:flex;align-items:center;gap:8px;min-height:38px;color:var(--ink)"><input type="checkbox" id="b-neu">剔除市值影响</span></label></div>
+  <p class="note" id="b-mdesc" style="margin-top:10px"></p><div class="row"><button class="b p" id="b-run">构建模型并预测</button><span id="b-msg" role="status" class="note"></span></div></section>
+ <section class="card" id="b-corr-c" hidden><h2>因子相关性</h2><p class="note">各期截面相关的平均值。绝对值超过 0.7 的两个因子基本在说同一件事，留一个就够。</p><div class="scroll" id="b-corr"></div></section></div>
+<div id="t-pred" hidden><div id="p-out"></div></div>
+<div id="t-doc" hidden><section class="card" id="doc"></section></div>
+</main>
+<footer class="wrap">数据来自腾讯财经和东方财富的公开网页接口，可能延迟、变更或中断。结果只供学习研究，不构成投资建议。</footer>
+<dialog id="pdlg"><form method="dialog" class="stack"><div><h2>股票池</h2><p class="note">因子收益、因子检验和预测都在这个池子里做。股票越多结果越稳，加载也越久。</p></div>
+ <label class="f">来源<select id="g-src"><option value="base">均衡池：48 只大小盘混合</option><option value="沪深300">沪深300 随机抽样</option><option value="上证50">上证50 随机抽样</option><option value="中证500">中证500 随机抽样</option><option value="中证1000">中证1000 随机抽样</option><option value="mine">自己输入代码</option></select></label>
+ <div class="row" id="g-smp" hidden><label class="f">抽取数量<input type="number" id="g-n" value="60" min="20" max="200"></label><label class="f">随机种子<input type="number" id="g-seed" value="42"></label></div>
+ <label class="f" id="g-mine" hidden>6 位代码，用空格、逗号或换行分隔（至少 20 只）<textarea id="g-codes"></textarea></label>
+ <label class="f">历史长度<select id="g-y"><option value="3">近 3 年</option><option value="5" selected>近 5 年</option><option value="9">2019 年至今</option></select></label>
+ <div id="g-msg"></div><div class="row"><button class="b p" id="g-go" value="go">加载</button><button class="b" value="x">取消</button><button class="b" id="g-demo" value="demo">改用模拟数据</button></div></form></dialog>
+<script>"use strict";
+(()=>{
+// ===================== 1. 数学工具 =====================
+const M = (() => {
+  const ok = Number.isFinite;
+  const mean = a => { let s = 0, n = 0; for (const v of a) if (ok(v)) { s += v; n++; } return n ? s / n : NaN; };
+  const std = a => { const m = mean(a); let s = 0, n = 0; for (const v of a) if (ok(v)) { s += (v - m) ** 2; n++; } return n > 1 ? Math.sqrt(s / (n - 1)) : NaN; };
+  const quant = (a, q) => { const b = a.filter(ok).sort((x, y) => x - y); if (!b.length) return NaN; const p = (b.length - 1) * q, i = Math.floor(p); return b[i] + (b[Math.min(i + 1, b.length - 1)] - b[i]) * (p - i); };
+  const median = a => quant(a, .5);
+  function rank(a) { // 平均秩
+    const idx = a.map((v, i) => i).sort((x, y) => a[x] - a[y]), r = new Array(a.length);
+    for (let i = 0; i < idx.length;) { let j = i; while (j + 1 < idx.length && a[idx[j + 1]] === a[idx[i]]) j++; for (let k = i; k <= j; k++) r[idx[k]] = (i + j) / 2; i = j + 1; }
+    return r;
+  }
+  function corr(x, y) {
+    let n = 0, sx = 0, sy = 0; for (let i = 0; i < x.length; i++) if (ok(x[i]) && ok(y[i])) { n++; sx += x[i]; sy += y[i]; }
+    if (n < 5) return NaN; const mx = sx / n, my = sy / n; let a = 0, b = 0, c = 0;
+    for (let i = 0; i < x.length; i++) if (ok(x[i]) && ok(y[i])) { const u = x[i] - mx, v = y[i] - my; a += u * v; b += u * u; c += v * v; }
+    return b > 1e-18 && c > 1e-18 ? a / Math.sqrt(b * c) : NaN;
+  }
+  function spearman(x, y) { const a = [], b = []; for (let i = 0; i < x.length; i++) if (ok(x[i]) && ok(y[i])) { a.push(x[i]); b.push(y[i]); } return a.length < 5 ? NaN : corr(rank(a), rank(b)); }
+  function inv(A) { // Gauss-Jordan 带主元
+    const n = A.length, m = A.map((r, i) => [...r, ...r.map((_, j) => i === j ? 1 : 0)]);
+    for (let c = 0; c < n; c++) {
+      let p = c; for (let r = c + 1; r < n; r++) if (Math.abs(m[r][c]) > Math.abs(m[p][c])) p = r;
+      if (Math.abs(m[p][c]) < 1e-14) return null; [m[c], m[p]] = [m[p], m[c]];
+      const d = m[c][c]; for (let j = 0; j < 2 * n; j++) m[c][j] /= d;
+      for (let r = 0; r < n; r++) if (r !== c) { const f = m[r][c]; if (f) for (let j = 0; j < 2 * n; j++) m[r][j] -= f * m[c][j]; }
+    }
+    return m.map(r => r.slice(n));
+  }
+  const mv = (A, v) => A.map(r => r.reduce((s, x, j) => s + x * v[j], 0));
+  // OLS + Newey-West 标准误；X 不含截距，自动补上
+  function ols(y, X) {
+    const n = y.length, k = X[0].length + 1, D = X.map(r => [1, ...r]);
+    if (n < k + 8) return null;
+    const A = Array.from({ length: k }, () => new Array(k).fill(0)), b = new Array(k).fill(0);
+    for (let i = 0; i < n; i++) for (let p = 0; p < k; p++) { b[p] += D[i][p] * y[i]; for (let q = 0; q < k; q++) A[p][q] += D[i][p] * D[i][q]; }
+    // 先按尺度归一，避免日频收益的数值问题
+    const sc = A.map((r, i) => Math.sqrt(r[i]) || 1), Ai0 = inv(A.map((r, i) => r.map((v, j) => v / sc[i] / sc[j]))); if (!Ai0) return null;
+    const Ai = Ai0.map((r, i) => r.map((v, j) => v / sc[i] / sc[j])), beta = mv(Ai, b);
+    const e = y.map((v, i) => v - D[i].reduce((s, x, j) => s + x * beta[j], 0)), my = mean(y);
+    const sse = e.reduce((s, v) => s + v * v, 0), sst = y.reduce((s, v) => s + (v - my) ** 2, 0);
+    const L = Math.floor(4 * (n / 100) ** (2 / 9)), S = Array.from({ length: k }, () => new Array(k).fill(0));
+    for (let l = 0; l <= L; l++) { const w = l ? 1 - l / (L + 1) : 1; for (let i = l; i < n; i++) { const c = e[i] * e[i - l] * w; for (let p = 0; p < k; p++) for (let q = 0; q < k; q++) S[p][q] += l ? c * (D[i][p] * D[i - l][q] + D[i - l][p] * D[i][q]) : c * D[i][p] * D[i][q]; } }
+    const adjN = n / (n - k), se = [];
+    for (let p = 0; p < k; p++) { let v = 0; for (let a = 0; a < k; a++) for (let c = 0; c < k; c++) v += Ai[p][a] * S[a][c] * Ai[c][p]; se.push(Math.sqrt(Math.max(v * adjN, 0))); }
+    const r2 = 1 - sse / sst;
+    return { beta, se, t: beta.map((v, i) => v / se[i]), r2, adjR2: 1 - (1 - r2) * (n - 1) / (n - k), n, resid: e, sigma: Math.sqrt(sse / (n - k)), lag: L };
+  }
+  const ncdf = x => { const t = 1 / (1 + .2316419 * Math.abs(x)), d = .3989422804 * Math.exp(-x * x / 2), p = d * t * (.31938153 + t * (-.356563782 + t * (1.781477937 + t * (-1.821255978 + t * 1.330274429)))); return x > 0 ? 1 - p : p; };
+  const rng = seed => () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  function perf(nav, days = 243) { // nav: 日净值
+    const r = []; for (let i = 1; i < nav.length; i++) r.push(nav[i] / nav[i - 1] - 1);
+    let pk = -Infinity, dd = 0; for (const v of nav) { pk = Math.max(pk, v); dd = Math.min(dd, v / pk - 1); }
+    const yrs = r.length / days, tot = nav[nav.length - 1] / nav[0] - 1, vol = std(r) * Math.sqrt(days), ann = yrs > 0 ? (1 + tot) ** (1 / yrs) - 1 : NaN;
+    return { tot, ann, vol, dd, r, sharpe: rf => (mean(r) * days - rf) / vol };
+  }
+  return { ok, mean, std, quant, median, rank, corr, spearman, inv, mv, ols, ncdf, rng, perf };
+})();
+
+// ===================== 2. 股票池面板 =====================
+// raw = {code,name,ind, d:[yyyymmdd], c,chg,mc,fmc,pe,pb,ps,pcf, fin:[...], k:{d,o,c,h,l,v,to,amt}}
+const Panel = (() => {
+  const NA = n => new Float64Array(n).fill(NaN);
+  const prevYear = q => q - 10000;
+  // 每份财报对应的特征（只用到该报告期及更早的报告）
+  function finFeatures(fin) {
+    const F = fin.filter(x => x.rep && x.ann).sort((a, b) => a.rep - b.rep), by = new Map(F.map(x => [x.rep, x]));
+    const ttm = (x, key) => { if (!x || !M.ok(x[key])) return NaN; const md = x.rep % 10000; if (md === 1231) return x[key]; const y = Math.floor(x.rep / 10000), fy = by.get((y - 1) * 10000 + 1231), p = by.get(prevYear(x.rep)); return fy && p ? x[key] + fy[key] - p[key] : NaN; };
+    const qtr = (x, key) => { if (!x) return NaN; const y = Math.floor(x.rep / 10000), md = x.rep % 10000; if (md === 331) return x[key]; const pm = { 630: 331, 930: 630, 1231: 930 }[md], p = pm && by.get(y * 10000 + pm); return p ? x[key] - p[key] : NaN; };
+    const g = (a, b) => M.ok(a) && M.ok(b) && b !== 0 ? (a - b) / Math.abs(b) : NaN;
+    const out = F.map(x => {
+      const p = by.get(prevYear(x.rep)), o = { rep: x.rep, ann: x.ann, eq: x.eq, ta: x.ta, gm: x.gm, lev: x.lev };
+      for (const k of ['np', 'rev', 'dnp', 'op', 'cfo']) o[k + 'T'] = ttm(x, k);
+      o.roe = x.eq > 0 ? o.npT / x.eq : NaN;
+      o.revG = g(o.revT, ttm(p, 'rev')); o.npG = g(o.npT, ttm(p, 'np')); o.qnpG = g(qtr(x, 'np'), qtr(p, 'np'));
+      o.dRoe = p && p.eq > 0 ? o.roe - ttm(p, 'np') / p.eq : NaN;
+      o.ag = p && p.ta > 0 ? x.ta / p.ta - 1 : NaN; o.eqG = p && p.eq > 0 ? x.eq / p.eq - 1 : NaN;
+      o.dq = qtr(x, 'np') - qtr(p, 'np');
+      return o;
+    });
+    out.forEach((o, i) => { const h = out.slice(Math.max(0, i - 8), i).map(z => z.dq).filter(M.ok); const s = M.std(h); o.sue = h.length >= 5 && s > 0 ? o.dq / s : NaN; });
+    return out;
+  }
+  function align(raw, cal) {
+    const T = cal.length, pos = new Map(cal.map((d, i) => [d, i])), s = { code: raw.code, name: raw.name, ind: raw.ind || '', raw };
+    for (const k of ['ret', 'c', 'mc', 'fmc', 'pe', 'pb', 'ps', 'pcf', 'o', 'h', 'l', 'kc', 'v', 'to', 'amt']) s[k] = NA(T);
+    s.P = NA(T); s.on = new Uint8Array(T);
+    let pc = NaN;
+    raw.d.forEach((d, i) => {
+      const c = raw.c[i], t = pos.get(d); if (!(c > 0)) return;
+      let r = raw.chg[i]; r = M.ok(r) ? r / 100 : pc > 0 ? c / pc - 1 : NaN; pc = c; if (t === undefined) return;
+      s.on[t] = 1; s.c[t] = c; s.ret[t] = r; for (const k of ['mc', 'fmc', 'pe', 'pb', 'ps', 'pcf']) s[k][t] = raw[k][i];
+    });
+    if (raw.k) raw.k.d.forEach((d, i) => { const t = pos.get(d); if (t === undefined) return; s.o[t] = raw.k.o[i]; s.h[t] = raw.k.h[i]; s.l[t] = raw.k.l[i]; s.kc[t] = raw.k.c[i]; s.v[t] = raw.k.v[i]; s.amt[t] = raw.k.amt[i]; s.to[t] = raw.k.to[i]; if (!(s.to[t] > 0) && s.fmc[t] > 0 && s.c[t] > 0) s.to[t] = s.v[t] * 1e4 / (s.fmc[t] / s.c[t]); });
+    s.first = -1;
+    for (let t = 0; t < T; t++) {
+      if (s.on[t] && s.first < 0) { s.first = t; s.P[t] = 1; s.ret[t] = NaN; continue; }
+      if (s.first < 0) continue;
+      if (s.on[t]) s.P[t] = s.P[t - 1] * (1 + (M.ok(s.ret[t]) ? s.ret[t] : 0));
+      else { s.P[t] = s.P[t - 1]; s.ret[t] = 0; for (const k of ['c', 'mc', 'fmc', 'pe', 'pb', 'ps', 'pcf']) s[k][t] = s[k][t - 1]; }
+    }
+    s.fin = finFeatures(raw.fin || []); s.fi = new Int16Array(T).fill(-1);
+    for (let t = 0, best = -1; t < T; t++) { for (let j = Math.max(best, 0); j < s.fin.length; j++) if (s.fin[j].ann <= cal[t] && j > best) best = j; s.fi[t] = best; }
+    // 财报太旧（超过约 15 个月）视为缺失
+    s.F = t => { const f = s.fi[t] >= 0 ? s.fin[s.fi[t]] : null; return f && cal[t] - f.rep < 10500 ? f : null; };
+    return s;
+  }
+  function build(raws, bench, start) {
+    let cal;
+    if (bench && bench.d.length) cal = bench.d.slice();
+    else { const c = new Map(); raws.forEach(r => r.d.forEach(d => c.set(d, (c.get(d) || 0) + 1))); cal = [...c].filter(([, n]) => n >= raws.length * .3).map(([d]) => d).sort((a, b) => a - b); }
+    // 日历里最后几天如果大部分股票还没有数据（盘中或接口延迟），去掉
+    const has = new Map(); raws.forEach(r => r.d.slice(-10).forEach(d => has.set(d, (has.get(d) || 0) + 1)));
+    while (cal.length && (has.get(cal[cal.length - 1]) || 0) < raws.length * .5 && cal.length > 10 && cal[cal.length - 1] > 0) { cal.pop(); if (!has.size) break; }
+    const lo = Math.min(...raws.map(r => r.d[0]).filter(Boolean)); cal = cal.filter(d => d >= lo);
+    const S = raws.map(r => align(r, cal)), T = cal.length;
+    const mkt = new Float64Array(T), wsum = new Float64Array(T); // 流通市值加权的池内市场收益
+    for (const s of S) for (let t = 1; t < T; t++) { const w = s.fmc[t - 1]; if (w > 0 && M.ok(s.ret[t]) && s.first < t) { mkt[t] += w * s.ret[t]; wsum[t] += w; } }
+    for (let t = 0; t < T; t++) mkt[t] = wsum[t] ? mkt[t] / wsum[t] : 0;
+    let bx = null; if (bench) { const p = new Map(bench.d.map((d, i) => [d, bench.c[i]])); bx = cal.map(d => p.get(d)); }
+    let t0 = cal.findIndex(d => d >= start); if (t0 < 0) t0 = 0;
+    return { cal, S, T, mkt, bench: bx, t0 };
+  }
+  return { build, align, finFeatures };
+})();
+
+// ===================== 3. 因子库 =====================
+const FACTORS = (() => {
+  const win = (a, t, n, need = .6) => { if (t - n + 1 < 0) return null; const o = []; for (let i = t - n + 1; i <= t; i++) if (M.ok(a[i])) o.push(a[i]); return o.length >= n * need ? o : null; };
+  const wmean = (a, t, n) => { const w = win(a, t, n); return w ? M.mean(w) : NaN; };
+  const wstd = (a, t, n) => { const w = win(a, t, n); return w ? M.std(w) : NaN; };
+  const ratio = (s, t, a, b) => t - b >= s.first && s.first >= 0 ? s.P[t - a] / s.P[t - b] - 1 : NaN;
+  const enough = (s, t, n) => s.first >= 0 && t - s.first >= n;
+  const fin = (s, t, f) => { const x = s.F(t); return x ? f(x) : NaN; };
+  const inv = v => M.ok(v) && v !== 0 ? 1 / v : NaN;
+  function market(s, t, m, n) { if (!enough(s, t, Math.floor(n * .6))) return null; const x = [], y = []; for (let i = Math.max(s.first + 1, t - n + 1); i <= t; i++) if (s.on[i] && M.ok(s.ret[i])) { x.push(m.mkt[i]); y.push(s.ret[i]); } if (x.length < n * .5) return null; const mx = M.mean(x), my = M.mean(y); let a = 0, b = 0; for (let i = 0; i < x.length; i++) { a += (x[i] - mx) * (y[i] - my); b += (x[i] - mx) ** 2; } const beta = a / b; return { beta, res: y.map((v, i) => v - my - beta * (x[i] - mx)) }; }
+  const L = [];
+  const add = (cat, id, name, dir, desc, f) => L.push({ cat, id, name, dir, desc, f });
+  let c = '规模';
+  add(c, 'SIZE', '总市值', -1, 'ln(总市值)，小市值溢价', (s, t) => s.mc[t] > 0 ? Math.log(s.mc[t]) : NaN);
+  add(c, 'FSIZE', '流通市值', -1, 'ln(流通 A 股市值)', (s, t) => s.fmc[t] > 0 ? Math.log(s.fmc[t]) : NaN);
+  add(c, 'PRICE', '股价高低', -1, 'ln(收盘价)，低价股效应', (s, t) => Math.log(s.c[t]));
+  c = '价值';
+  add(c, 'BP', '账面市值比 B/M', 1, '1 ÷ 市净率，三因子模型的价值指标', (s, t) => inv(s.pb[t]));
+  add(c, 'EP', '盈利收益率 E/P', 1, '1 ÷ 市盈率 TTM，亏损股为负', (s, t) => inv(s.pe[t]));
+  add(c, 'DEP', '扣非盈利收益率', 1, '扣非净利润 TTM ÷ 总市值', (s, t) => fin(s, t, x => x.dnpT / s.mc[t]));
+  add(c, 'SP', '营收市值比 S/P', 1, '1 ÷ 市销率 TTM', (s, t) => inv(s.ps[t]));
+  add(c, 'CFP', '现金流市值比', 1, '1 ÷ 市现率 TTM（经营现金流）', (s, t) => inv(s.pcf[t]));
+  add(c, 'PBQ', '市净率历史分位', -1, '当前市净率在自己近 500 日中的位置', (s, t) => { const w = win(s.pb, t, 500, .5); if (!w || !M.ok(s.pb[t])) return NaN; return w.filter(v => v <= s.pb[t]).length / w.length; });
+  c = '盈利';
+  add(c, 'OPE', '营业利润率 OP', 1, '营业利润 TTM ÷ 净资产，五因子模型的盈利指标', (s, t) => fin(s, t, x => x.eq > 0 ? x.opT / x.eq : NaN));
+  add(c, 'ROE', '净资产收益率 ROE', 1, '净利润 TTM ÷ 净资产', (s, t) => fin(s, t, x => x.roe));
+  add(c, 'ROA', '总资产收益率 ROA', 1, '净利润 TTM ÷ 总资产', (s, t) => fin(s, t, x => x.npT / x.ta));
+  add(c, 'GM', '毛利率', 1, '最近一期毛利率（银行、保险缺失）', (s, t) => fin(s, t, x => x.gm));
+  add(c, 'NPM', '净利率', 1, '净利润 TTM ÷ 营业收入 TTM', (s, t) => fin(s, t, x => x.revT > 0 ? x.npT / x.revT : NaN));
+  add(c, 'CFOA', '现金流资产比', 1, '经营现金流 TTM ÷ 总资产', (s, t) => fin(s, t, x => x.cfoT / x.ta));
+  add(c, 'ATO', '资产周转率', 1, '营业收入 TTM ÷ 总资产', (s, t) => fin(s, t, x => x.revT / x.ta));
+  c = '成长';
+  add(c, 'REVG', '营收增速', 1, '营业收入 TTM 同比', (s, t) => fin(s, t, x => x.revG));
+  add(c, 'NPG', '净利润增速', 1, '净利润 TTM 同比', (s, t) => fin(s, t, x => x.npG));
+  add(c, 'QNPG', '单季净利润增速', 1, '最近单季净利润同比', (s, t) => fin(s, t, x => x.qnpG));
+  add(c, 'SUE', '业绩超预期 SUE', 1, '单季利润同比增量 ÷ 过去 8 季增量的标准差', (s, t) => fin(s, t, x => x.sue));
+  add(c, 'DROE', 'ROE 变化', 1, 'ROE − 去年同期 ROE', (s, t) => fin(s, t, x => x.dRoe));
+  add(c, 'EQG', '净资产增速', 1, '净资产同比', (s, t) => fin(s, t, x => x.eqG));
+  c = '投资与质量';
+  add(c, 'AG', '总资产增速', -1, '总资产同比，五因子模型的投资指标', (s, t) => fin(s, t, x => x.ag));
+  add(c, 'LEV', '资产负债率', -1, '总负债 ÷ 总资产', (s, t) => fin(s, t, x => x.lev));
+  add(c, 'ACC', '应计利润', -1, '(净利润 − 经营现金流) ÷ 总资产', (s, t) => fin(s, t, x => (x.npT - x.cfoT) / x.ta));
+  c = '动量与反转';
+  add(c, 'MOM12', '12 个月动量', 1, '过去 12 个月收益，剔除最近 1 个月', (s, t) => ratio(s, t, 21, 243));
+  add(c, 'MOM6', '6 个月动量', 1, '过去 6 个月收益，剔除最近 1 个月', (s, t) => ratio(s, t, 21, 121));
+  add(c, 'MOMRA', '风险调整动量', 1, '12 个月动量 ÷ 同期波动率', (s, t) => ratio(s, t, 21, 243) / wstd(s.ret, t, 243));
+  add(c, 'HIGH52', '距 52 周高点', 1, '现价 ÷ 近一年最高收盘价', (s, t) => { const w = win(s.P, t, 243); return w ? s.P[t] / Math.max(...w) : NaN; });
+  add(c, 'REV60', '3 个月反转', -1, '过去 60 日收益', (s, t) => ratio(s, t, 0, 60));
+  add(c, 'REV20', '1 个月反转', -1, '过去 20 日收益', (s, t) => ratio(s, t, 0, 20));
+  add(c, 'REV5', '1 周反转', -1, '过去 5 日收益', (s, t) => ratio(s, t, 0, 5));
+  c = '波动与风险';
+  add(c, 'BETA', '市场贝塔', -1, '近 243 日对池内市场收益的贝塔', (s, t, m) => { const r = market(s, t, m, 243); return r ? r.beta : NaN; });
+  add(c, 'VOL20', '20 日波动率', -1, '日收益标准差', (s, t) => wstd(s.ret, t, 20));
+  add(c, 'VOL120', '120 日波动率', -1, '日收益标准差', (s, t) => wstd(s.ret, t, 120));
+  add(c, 'IVOL', '特质波动率', -1, '近 60 日剔除市场后的残差波动', (s, t, m) => { const r = market(s, t, m, 60); return r ? M.std(r.res) : NaN; });
+  add(c, 'DVOL', '下行波动率', -1, '近 60 日负收益的均方根', (s, t) => { const w = win(s.ret, t, 60); return w ? Math.sqrt(M.mean(w.map(v => Math.min(v, 0) ** 2))) : NaN; });
+  add(c, 'MAX20', '最大单日涨幅', -1, '近 20 日最大单日收益（彩票偏好）', (s, t) => { const w = win(s.ret, t, 20); return w ? Math.max(...w) : NaN; });
+  add(c, 'SKEW', '收益偏度', -1, '近 60 日收益偏度', (s, t) => { const w = win(s.ret, t, 60); if (!w) return NaN; const m = M.mean(w), d = M.std(w); return d > 0 ? M.mean(w.map(v => ((v - m) / d) ** 3)) : NaN; });
+  add(c, 'AMP', '平均振幅', -1, '近 20 日 (最高 − 最低) ÷ 收盘', (s, t) => { const o = []; for (let i = t - 19; i <= t; i++) if (i >= 0 && s.kc[i] > 0) o.push((s.h[i] - s.l[i]) / s.kc[i]); return o.length >= 12 ? M.mean(o) : NaN; });
+  c = '流动性';
+  add(c, 'TURN20', '20 日换手率', -1, '近 20 日平均换手率', (s, t) => wmean(s.to, t, 20));
+  add(c, 'TURN120', '120 日换手率', -1, '近 120 日平均换手率', (s, t) => wmean(s.to, t, 120));
+  add(c, 'TURNCHG', '换手率变化', -1, '20 日换手 ÷ 120 日换手', (s, t) => wmean(s.to, t, 20) / wmean(s.to, t, 120));
+  add(c, 'STDTURN', '换手率波动', -1, '近 20 日换手率标准差', (s, t) => wstd(s.to, t, 20));
+  add(c, 'ILLIQ', 'Amihud 非流动性', 1, 'ln(近 20 日 |收益| ÷ 成交额 的均值)', (s, t) => { const o = []; for (let i = t - 19; i <= t; i++) if (i >= 0 && s.amt[i] > 0 && M.ok(s.ret[i])) o.push(Math.abs(s.ret[i]) / s.amt[i]); const m = M.mean(o); return o.length >= 12 && m > 0 ? Math.log(m) : NaN; });
+  add(c, 'AMT', '成交额', -1, 'ln(近 20 日平均成交额)', (s, t) => { const v = wmean(s.amt, t, 20); return v > 0 ? Math.log(v) : NaN; });
+  add(c, 'PVCORR', '量价相关', -1, '近 20 日价格与换手率的相关系数', (s, t) => t < 19 ? NaN : M.corr(Array.from(s.P.slice(t - 19, t + 1)), Array.from(s.to.slice(t - 19, t + 1))));
+  c = '技术指标';
+  add(c, 'RSI', 'RSI(14)', -1, '相对强弱指标，越高越超买', (s, t) => { const w = win(s.ret, t, 14); if (!w) return NaN; let u = 0, d = 0; w.forEach(v => v > 0 ? u += v : d -= v); return u + d > 0 ? 100 * u / (u + d) : 50; });
+  add(c, 'BIAS', '乖离率(20)', -1, '现价 ÷ 20 日均价 − 1', (s, t) => s.P[t] / wmean(s.P, t, 20) - 1);
+  add(c, 'BOLL', '布林带位置', -1, '(现价 − 20 日均价) ÷ 20 日标准差', (s, t) => { const d = wstd(s.P, t, 20); return d > 0 ? (s.P[t] - wmean(s.P, t, 20)) / d : NaN; });
+  add(c, 'MACD', 'MACD 柱', 1, '(DIF − DEA) ÷ 现价，参数 12/26/9', (s, t) => { if (!enough(s, t, 60)) return NaN; let a = s.P[t - 60], b = a, dea = 0, dif = 0; for (let i = t - 59; i <= t; i++) { a += (s.P[i] - a) * 2 / 13; b += (s.P[i] - b) * 2 / 27; dif = a - b; dea += (dif - dea) * .2; } return (dif - dea) / s.P[t]; });
+  add(c, 'CLV', '收盘位置', -1, '近 20 日 (收盘 − 最低) ÷ (最高 − 最低) 均值', (s, t) => { const o = []; for (let i = t - 19; i <= t; i++) if (i >= 0 && s.h[i] > s.l[i]) o.push((s.kc[i] - s.l[i]) / (s.h[i] - s.l[i])); return o.length >= 10 ? M.mean(o) : NaN; });
+  return L;
+})();
+const FMAP = Object.fromEntries(FACTORS.map(f => [f.id, f]));
+
+// ===================== 4. 经典模型：CAPM / 三因子 / 四因子 / 五因子 =====================
+const Classic = (() => {
+  const MODELS = {
+    capm: { name: 'CAPM', f: ['MKT'], smb: 'SMB3' }, ff3: { name: '三因子', f: ['MKT', 'SMB', 'HML'], smb: 'SMB3' },
+    c4: { name: '四因子', f: ['MKT', 'SMB', 'HML', 'UMD'], smb: 'SMB3' }, ff5: { name: '五因子', f: ['MKT', 'SMB', 'HML', 'RMW', 'CMA'], smb: 'SMB5' },
+  };
+  const CHAR = {
+    bm: (s, t) => s.pb[t] > 0 ? 1 / s.pb[t] : NaN, op: (s, t) => FMAP.OPE.f(s, t), inv: (s, t) => FMAP.AG.f(s, t), mom: (s, t) => FMAP.MOM12.f(s, t),
+  };
+  function sort23(p, t, key) { // 规模中位数 × 特征 30/70 分位
+    const el = []; p.S.forEach((s, i) => { const x = CHAR[key](s, t); if (s.first >= 0 && t - s.first >= 20 && s.on[t] && s.mc[t] > 0 && s.fmc[t] > 0 && M.ok(x)) el.push({ i, x, mc: s.mc[t], w: s.fmc[t] }); });
+    const ms = M.median(el.map(e => e.mc)), a = M.quant(el.map(e => e.x), .3), b = M.quant(el.map(e => e.x), .7), g = [[[], [], []], [[], [], []]];
+    el.forEach(e => g[e.mc <= ms ? 0 : 1][e.x <= a ? 0 : e.x > b ? 2 : 1].push(e));
+    return { g, ms, a, b, n: el.length };
+  }
+  function build(p, { mktSrc = 'pool', rf = .015 } = {}) {
+    const { cal, T, t0 } = p, rfd = rf / 243, reb = [];
+    for (let t = Math.max(t0, 1) - 1; t < T - 1; t++) if (Math.floor(cal[t] / 100) !== Math.floor(cal[t + 1] / 100) || t === Math.max(t0, 1) - 1) reb.push(t);
+    const F = {}; for (const k of ['MKT', 'SMB3', 'SMB5', 'HML', 'RMW', 'CMA', 'UMD']) F[k] = new Float64Array(T).fill(NaN);
+    const mc = [];
+    reb.forEach((t, ri) => {
+      const end = ri + 1 < reb.length ? reb[ri + 1] : T - 1, pr = {};
+      for (const key in CHAR) {
+        const { g } = sort23(p, t, key); mc.push(Math.min(...g.flat().map(c => c.length)));
+        pr[key] = g.map(row => row.map(cell => { const v = []; let prev = cell.reduce((s, e) => s + e.w, 0); const w0 = prev; for (let d = t + 1; d <= end; d++) { const cur = cell.reduce((s, e) => s + e.w * p.S[e.i].P[d] / p.S[e.i].P[t], 0); v.push(w0 ? cur / prev - 1 : NaN); prev = cur; } return v; }));
+      }
+      for (let d = t + 1; d <= end; d++) {
+        const j = d - t - 1, q = k => pr[k].map(r => r.map(c => c[j])), sm = z => M.mean(z[0]) - M.mean(z[1]), hl = z => M.mean([z[0][2], z[1][2]]) - M.mean([z[0][0], z[1][0]]);
+        const B = q('bm'), O = q('op'), I = q('inv'), U = q('mom');
+        F.SMB3[d] = sm(B); F.HML[d] = hl(B); F.SMB5[d] = M.mean([sm(B), sm(O), sm(I)]); F.RMW[d] = hl(O); F.CMA[d] = -hl(I); F.UMD[d] = hl(U);
+        const mk = mktSrc === 'hs300' && p.bench && p.bench[d] && p.bench[d - 1] ? p.bench[d] / p.bench[d - 1] - 1 : p.mkt[d]; F.MKT[d] = mk - rfd;
+      }
+    });
+    return { F, rf, rfd, reb, minCell: Math.min(...mc), last: { bm: sort23(p, T - 1, 'bm'), op: sort23(p, T - 1, 'op'), inv: sort23(p, T - 1, 'inv'), mom: sort23(p, T - 1, 'mom') }, from: Math.max(t0, 1) };
+  }
+  const PER = { D: 243, W: 243 / 5, M: 12 };
+  function sample(p, ff, s, model, freq, a, b) { // 组成回归样本
+    const md = MODELS[model], keys = md.f.map(k => k === 'SMB' ? md.smb : k), rows = [];
+    let cur = null, key = null; const flush = () => { if (cur && cur.n) rows.push(cur); };
+    for (let t = Math.max(ff.from, a); t <= b; t++) {
+      if (s.first < 0 || t <= s.first) continue; const f = keys.map(k => ff.F[k][t]); if (f.some(v => !M.ok(v)) || !M.ok(s.ret[t])) continue;
+      if (freq === 'D') { if (s.on[t]) rows.push({ t, y: s.ret[t] - ff.rfd, x: f, n: 1 }); continue; }
+      const d = p.cal[t], k = freq === 'M' ? Math.floor(d / 100) : Math.floor((Date.UTC(Math.floor(d / 1e4), Math.floor(d / 100) % 100 - 1, d % 100) / 864e5 + 3) / 7);
+      if (k !== key) { flush(); key = k; cur = { t, y: 0, x: f.map(() => 0), n: 0, r: 1, fx: f.map(() => 1), rf: 1 }; }
+      cur.r *= 1 + s.ret[t]; cur.rf *= 1 + ff.rfd; f.forEach((v, i) => cur.fx[i] *= 1 + v); cur.n++; cur.t = t; cur.y = cur.r - cur.rf; cur.x = cur.fx.map(v => v - 1);
+    }
+    flush(); return rows;
+  }
+  function fit(p, ff, s, model, freq, a, b) {
+    const rows = sample(p, ff, s, model, freq, a, b), md = MODELS[model]; if (rows.length < 24) return null;
+    const r = M.ols(rows.map(z => z.y), rows.map(z => z.x)); if (!r) return null;
+    const per = PER[freq], fm = md.f.map((_, i) => M.mean(rows.map(z => z.x[i]))), my = M.mean(rows.map(z => z.y));
+    const X = rows.map(z => z.x), K = md.f.length, cov = md.f.map((_, i) => md.f.map((_, j) => M.mean(X.map(x => (x[i] - fm[i]) * (x[j] - fm[j])))));
+    const bt = r.beta.slice(1); let v = 0; for (let i = 0; i < K; i++) for (let j = 0; j < K; j++) v += bt[i] * bt[j] * cov[i][j];
+    return { ...r, model, names: md.f, per, alphaAnn: r.beta[0] * per, alphaSe: r.se[0] * per, contrib: bt.map((x, i) => x * fm[i] * per), meanEx: my * per, exp: bt.reduce((q, x, i) => q + x * fm[i], 0) * per, expSe: Math.sqrt(v / rows.length) * per, rows, idio: r.sigma * Math.sqrt(per) };
+  }
+  function rolling(p, ff, s, model, a, b, W = 243, step = 5) {
+    const rows = sample(p, ff, s, model, 'D', a, b), out = [];
+    for (let e = rows.length; e >= W; e -= step) { const w = rows.slice(e - W, e), r = M.ols(w.map(z => z.y), w.map(z => z.x)); if (r) out.push({ t: w[W - 1].t, b: r.beta.slice(1) }); }
+    return out.reverse();
+  }
+  return { MODELS, build, fit, rolling, sort23 };
+})();
+
+// ===================== 5. 自建多因子模型（滚动、只用当时已知的数据） =====================
+const Multi = (() => {
+  const LAG = 1; // 信号日收盘后计算，下一交易日收盘成交
+  function grid(p, H) { const g = []; for (let t = p.T - 1; t >= Math.max(p.t0, 60); t -= H) g.push(t); return g.reverse(); }
+  // 计算全部因子原始值：X[id][k][i]
+  async function compute(p, H, tick) {
+    const ts = grid(p, H), N = p.S.length, X = {}, el = ts.map(t => p.S.map(s => s.first >= 0 && t - s.first >= 60 && s.on[t] === 1));
+    const Y = ts.map((t, k) => t + LAG + H <= p.T - 1 ? p.S.map((s, i) => el[k][i] ? s.P[t + LAG + H] / s.P[t + LAG] - 1 : NaN) : null);
+    for (let fi = 0; fi < FACTORS.length; fi++) {
+      const f = FACTORS[fi]; X[f.id] = ts.map((t, k) => { const v = new Float64Array(N); for (let i = 0; i < N; i++) { const x = el[k][i] ? f.f(p.S[i], t, p) : NaN; v[i] = M.ok(x) ? x : NaN; } return v; });
+      if (tick && fi % 3 === 2) await tick((fi + 1) / FACTORS.length);
+    }
+    return { ts, H, N, X, Y, el, size: X.SIZE };
+  }
+  function clean(v, el, size, neutral) { // MAD 去极值 → 可选市值中性 → 标准化；缺失填 0（截面均值）
+    const a = Array.from(v), nEl = el.reduce((s, x) => s + x, 0), fv = a.filter(M.ok); if (fv.length < Math.max(8, nEl * .5)) return null;
+    const m = M.median(fv), mad = 1.4826 * M.median(fv.map(x => Math.abs(x - m))); if (mad > 0) for (let i = 0; i < a.length; i++) if (M.ok(a[i])) a[i] = Math.max(m - 3 * mad, Math.min(m + 3 * mad, a[i]));
+    if (neutral) { const x = [], y = []; a.forEach((q, i) => { if (M.ok(q) && M.ok(size[i])) { x.push(size[i]); y.push(q); } }); const mx = M.mean(x), my = M.mean(y); let c = 0, d = 0; x.forEach((q, i) => { c += (q - mx) * (y[i] - my); d += (q - mx) ** 2; }); const b = d ? c / d : 0; for (let i = 0; i < a.length; i++) a[i] = M.ok(a[i]) && M.ok(size[i]) ? a[i] - b * (size[i] - mx) : NaN; }
+    const mu = M.mean(a), sd = M.std(a); if (!(sd > 1e-12)) return null;
+    return a.map((q, i) => !el[i] ? NaN : M.ok(q) ? (q - mu) / sd : 0);
+  }
+  function zall(D, neutral) { const Z = {}; for (const f of FACTORS) Z[f.id] = D.X[f.id].map((v, k) => clean(v, D.el[k], D.size[k], neutral && f.cat !== '规模')); return Z; }
+  const demean = (y, el) => { const m = M.mean(y); return y.map((v, i) => el[i] ? v - m : NaN); };
+  function health(D, Z) { // 单因子检验（全样本，方向按原始因子值）
+    const out = {}, G = 243 / D.H;
+    for (const f of FACTORS) {
+      const ic = [], sp = []; D.Y.forEach((y, k) => { if (!y || !Z[f.id][k]) { ic.push(NaN); return; } const z = Z[f.id][k]; ic.push(M.spearman(z, y)); const o = z.map((v, i) => [v, y[i]]).filter(e => M.ok(e[0]) && M.ok(e[1])).sort((a, b) => a[0] - b[0]), n = Math.max(1, Math.floor(o.length / 5)); sp.push(M.mean(o.slice(-n).map(e => e[1])) - M.mean(o.slice(0, n).map(e => e[1]))); });
+      const v = ic.filter(M.ok), m = M.mean(v), s = M.std(v); out[f.id] = { ic, mean: m, ir: m / s, t: m / s * Math.sqrt(v.length), pos: v.filter(x => x > 0).length / v.length, spread: M.mean(sp) * G, n: v.length };
+    }
+    return out;
+  }
+  // cfg: {ids, method:'equal'|'manual'|'ic'|'icir'|'ridge', manual:{id:w}, L, lambda, cost, groups}
+  function run(p, D, Z, cfg) {
+    const { ts, H, Y, el, N } = D, ids = cfg.ids, K = ids.length, minTrain = H >= 60 ? 6 : 12, IC = ids.map(id => Z[id].map((z, k) => z && Y[k] ? M.spearman(z, Y[k]) : NaN));
+    const cross = cfg.method === 'ridge' ? ts.map((_, k) => { if (!Y[k]) return null; const y0 = demean(Y[k], el[k]), sd = M.std(y0), A = ids.map(() => new Array(K).fill(0)), b = new Array(K).fill(0); let n = 0; for (let i = 0; i < N; i++) { if (!M.ok(y0[i])) continue; n++; const z = ids.map(id => Z[id][k] ? Z[id][k][i] : 0); for (let a = 0; a < K; a++) { b[a] += z[a] * y0[i] / sd; for (let c = 0; c < K; c++) A[a][c] += z[a] * z[c]; } } return { A, b, n }; }) : null;
+    const W = [], S = [], per = [];
+    ts.forEach((t, k) => {
+      let w = null; const hist = []; for (let j = k - 1; j >= 0 && hist.length < cfg.L; j--) if (Y[j] && ts[j] + LAG + H <= t) hist.push(j); // 只用已经兑现的历史
+      if (cfg.method === 'equal') w = ids.map(id => FMAP[id].dir / K);
+      else if (cfg.method === 'manual') { const s = ids.reduce((q, id) => q + Math.abs(cfg.manual[id] ?? 1), 0) || 1; w = ids.map(id => FMAP[id].dir * (cfg.manual[id] ?? 1) / s); }
+      else if (hist.length >= minTrain) {
+        if (cfg.method === 'ridge') { const A = ids.map((_, a) => ids.map((_, c) => a === c ? cfg.lambda : 0)), b = new Array(K).fill(0); let n = 0; hist.forEach(j => n += cross[j].n); hist.forEach(j => { for (let a = 0; a < K; a++) { b[a] += cross[j].b[a] / n; for (let c = 0; c < K; c++) A[a][c] += cross[j].A[a][c] / n; } }); const Ai = M.inv(A); w = Ai ? M.mv(Ai, b) : null; }
+        else w = ids.map((_, a) => { const v = hist.map(j => IC[a][j]).filter(M.ok), m = M.mean(v); return !v.length ? 0 : cfg.method === 'ic' ? m : m / (M.std(v) || 1); });
+        if (w) { const s = w.reduce((q, x) => q + Math.abs(x), 0); w = s > 1e-9 ? w.map(x => x / s) : null; }
+      }
+      W.push(w); let sc = null;
+      if (w) { const raw = Array.from({ length: N }, (_, i) => el[k][i] ? ids.reduce((q, id, a) => q + (Z[id][k] ? w[a] * Z[id][k][i] : 0), 0) : NaN), mu = M.mean(raw), sd = M.std(raw); if (sd > 1e-9) sc = { z: raw.map(v => (v - mu) / sd), mu, sd }; }
+      S.push(sc);
+      if (sc && Y[k]) { const y = demean(Y[k], el[k]); per.push({ k, t, ic: M.spearman(sc.z, y), b: M.mean(sc.z.map((v, i) => v * y[i])), y }); }
+    });
+    const ics = per.map(q => q.ic).filter(M.ok), bs = per.map(q => q.b), n = per.length;
+    const icM = M.mean(ics), icS = M.std(ics), bM = M.mean(bs), bT = bM / (M.std(bs) / Math.sqrt(n));
+    const shrink = bM > 0 && bT > 1 ? 1 - 1 / bT ** 2 : 0, slope = bM * shrink;
+    const res = []; per.forEach(q => S[q.k].z.forEach((v, i) => { if (M.ok(v) && M.ok(q.y[i])) res.push(q.y[i] - slope * v); })); const sig = M.std(res);
+    const stats = { n, icM, icS, ir: icM / icS, icT: icM / icS * Math.sqrt(ics.length), pos: ics.filter(v => v > 0).length / ics.length, bM, bT, shrink, slope, sig };
+    const bt = backtest(p, D, S, per, cfg);
+    const kL = ts.length - 1, sL = S[kL], wL = W[kL]; let pred = null;
+    if (sL) {
+      const G = cfg.groups, o = sL.z.map((z, i) => ({ i, z })).filter(q => M.ok(q.z)).sort((a, b) => b.z - a.z);
+      pred = o.map((q, r) => { const mu = slope * q.z; return { i: q.i, z: q.z, rank: r + 1, n: o.length, g: Math.min(G, Math.floor(r / o.length * G) + 1), raw: bM * q.z, mu, lo: mu - 1.2816 * sig, hi: mu + 1.2816 * sig, p: M.ncdf(mu / sig), con: ids.map((id, a) => (Z[id][kL] ? wL[a] * Z[id][kL][q.i] : 0) / sL.sd) }; });
+    }
+    return { ids, cfg, W, S, per, stats, bt, pred, wL, tL: ts[kL], H };
+  }
+  function backtest(p, D, S, per, cfg) {
+    if (!per.length) return null; const { ts, H, el } = D, G = cfg.groups, nav = Array.from({ length: G }, () => [1]), ew = [1], days = [ts[per[0].k] + LAG]; let prev = null, tv = 0; const yG = Array.from({ length: G }, () => []); let topN = 1;
+    per.forEach(q => {
+      const o = S[q.k].z.map((z, i) => ({ i, z })).filter(x => M.ok(x.z)).sort((a, b) => b.z - a.z), gs = Array.from({ length: G }, () => []); o.forEach((x, r) => gs[Math.min(G - 1, Math.floor(r / o.length * G))].push(x.i));
+      const top = new Set(gs[0]), chg = prev ? gs[0].filter(i => !prev.has(i)).length / gs[0].length : 1; if (prev) tv += chg; prev = top;
+      const e = q.t + LAG, all = o.map(x => x.i), base = nav.map(v => v[v.length - 1]), eb = ew[ew.length - 1]; topN *= 1 - chg * cfg.cost; const net0 = nav.net ? nav.net[nav.net.length - 1] : 1; (nav.net ||= [1]);
+      for (let d = e + 1; d <= e + H; d++) { const val = set => M.mean(set.map(i => p.S[i].P[d] / p.S[i].P[e])); gs.forEach((g, a) => nav[a].push(base[a] * val(g))); ew.push(eb * val(all)); nav.net.push(net0 * (1 - chg * cfg.cost) * val(gs[0])); days.push(d); }
+      gs.forEach((g, a) => yG[a].push(M.mean(g.map(i => q.y[i]))));
+    });
+    const bx = p.bench ? days.map(d => p.bench[d] / p.bench[days[0]]) : null;
+    return { days, nav, net: nav.net, ew, bx, turn: per.length > 1 ? tv / (per.length - 1) : NaN, yG: yG.map(v => M.mean(v) * 243 / H) };
+  }
+  return { compute, zall, health, run, grid, clean, LAG };
+})();
+
+
+// ===================== 6. 数据接口（全部用 script 标签加载，不受跨域限制，本地文件和网址都能用） =====================
+const DATA = (() => {
+  const TX = ['https://proxy.finance.qq.com/ifzqgtimg/appstock/app/newfqkline/get', 'https://web.ifzq.gtimg.cn/appstock/app/newfqkline/get'];
+  const EM = 'https://datacenter-web.eastmoney.com/api/data/v1/get';
+  let seq = 0, txOk = 0;
+  const num = v => { if (v === null || v === undefined || v === '' || v === '-') return NaN; const x = +v; return Number.isFinite(x) ? x : NaN; };
+  const d8 = s => s ? +String(s).slice(0, 10).replace(/-/g, '') : 0, iso = d => { const s = String(d); return `${s.slice(0, 4)}-${s.slice(4, 6)}-${s.slice(6, 8)}`; };
+  const shift = (d, days) => { const s = String(d), t = new Date(Date.UTC(+s.slice(0, 4), +s.slice(4, 6) - 1, +s.slice(6, 8) + days)); return +t.toISOString().slice(0, 10).replace(/-/g, ''); };
+  const today = () => +new Date(Date.now() + 8 * 36e5).toISOString().slice(0, 10).replace(/-/g, ''); // 北京时间
+  const sym = c => (/^(92|4|8)/.test(c) ? 'bj' : /^(6|9|5)/.test(c) ? 'sh' : 'sz') + c;
+  function script(url, read, ms = 15000) {
+    return new Promise((res, rej) => {
+      const s = document.createElement('script'); let tm; s.referrerPolicy = 'no-referrer';
+      const done = (e, v) => { clearTimeout(tm); s.remove(); e ? rej(e) : res(v); };
+      tm = setTimeout(() => done(new Error('请求超时')), ms);
+      s.onload = () => { try { done(null, read()); } catch (e) { done(e); } }; s.onerror = () => done(new Error('网络不通或被拦截'));
+      s.src = url; document.head.appendChild(s);
+    });
+  }
+  const retry = async (f, n = 2) => { for (let i = 0; ; i++) try { return await f(i); } catch (e) { if (i + 1 >= n || e.fatal) throw e; await new Promise(r => setTimeout(r, 500 + 700 * i)); } };
+  function em(report, columns, filter, sort, dir = 1, size = 5000) {
+    return retry(() => {
+      const cb = `__mf${Date.now().toString(36)}_${seq++}`; let got; window[cb] = d => { got = d; };
+      const u = `${EM}?callback=${cb}&reportName=${report}&columns=${columns}&filter=${encodeURIComponent(filter)}&pageNumber=1&pageSize=${size}&sortTypes=${dir}&sortColumns=${sort}&source=WEB&client=WEB`;
+      const clear = () => setTimeout(() => { delete window[cb]; }, 3e4);
+      return script(u, () => { clear(); if (!got) throw new Error('接口没有返回内容'); if (!got.result) { if (got.code === 9201) return []; throw new Error(got.message || '接口返回为空'); } return got.result.data || []; }).catch(e => { clear(); throw e; });
+    });
+  }
+  // 腾讯日线（不复权），每次最多 640 行，从最新往前翻页
+  async function kline(code, start, end, symbol) {
+    const sy = symbol || sym(code), rows = new Map(), exd = new Map(); let to = end, name = '', guard = 0;
+    while (guard++ < 20) {
+      const page = await retry(i => { const v = `__tx${Date.now().toString(36)}_${seq++}`, ep = TX[(txOk + i) % TX.length]; return script(`${ep}?_var=${v}&param=${sy},day,${iso(start)},${iso(to)},640,&r=${Math.random()}`, () => { const js = window[v]; delete window[v]; const nd = js && js.data && js.data[sy]; if (!nd) { const e = new Error('查不到这个代码'); e.fatal = true; throw e; } txOk = (txOk + i) % TX.length; const q = nd.qt && nd.qt[sy]; return { rows: nd.day || nd.qfqday || [], name: Array.isArray(q) ? q[1] : '' }; }); });
+      name = name || page.name; if (!page.rows.length) break; const n0 = rows.size;
+      for (const r of page.rows) { const d = d8(r[0]); if (d < start || d > end) continue; rows.set(d, r); if (r[6] && r[6].FHcontent) exd.set(d, r[6].FHcontent); }
+      const first = d8(page.rows[0][0]); if (first <= start || page.rows.length < 600 || rows.size === n0) break; to = shift(first, -1);
+    }
+    const ds = [...rows.keys()].sort((a, b) => a - b), k = { d: ds, o: [], c: [], h: [], l: [], v: [], to: [], amt: [], ex: ds.map(d => exd.get(d) || '') };
+    for (const d of ds) { const r = rows.get(d); k.o.push(num(r[1])); k.c.push(num(r[2])); k.h.push(num(r[3])); k.l.push(num(r[4])); k.v.push(num(r[5])); k.to.push(num(r[7])); k.amt.push(num(r[8])); }
+    return { k, name };
+  }
+  async function valuation(code, start) {
+    const rows = await em('RPT_VALUEANALYSIS_DET', 'SECURITY_NAME_ABBR,BOARD_NAME,TRADE_DATE,CLOSE_PRICE,CHANGE_RATE,TOTAL_MARKET_CAP,NOTLIMITED_MARKETCAP_A,PE_TTM,PB_MRQ,PS_TTM,PCF_OCF_TTM', `(SECURITY_CODE="${code}")(TRADE_DATE>='${iso(start)}')`, 'TRADE_DATE');
+    const o = { code, name: '', ind: '', d: [], c: [], chg: [], mc: [], fmc: [], pe: [], pb: [], ps: [], pcf: [] };
+    for (const r of rows) { const d = d8(r.TRADE_DATE); if (o.d.length && d <= o.d[o.d.length - 1]) continue; o.d.push(d); o.c.push(num(r.CLOSE_PRICE)); o.chg.push(num(r.CHANGE_RATE)); o.mc.push(num(r.TOTAL_MARKET_CAP)); o.fmc.push(num(r.NOTLIMITED_MARKETCAP_A)); o.pe.push(num(r.PE_TTM)); o.pb.push(num(r.PB_MRQ)); o.ps.push(num(r.PS_TTM)); o.pcf.push(num(r.PCF_OCF_TTM)); o.name = r.SECURITY_NAME_ABBR || o.name; o.ind = r.BOARD_NAME || o.ind; }
+    return o;
+  }
+  async function finance(code, start) {
+    const rows = await em('RPT_F10_FINANCE_MAINFINADATA', 'REPORT_DATE,NOTICE_DATE,TOTALOPERATEREVE,PARENTNETPROFIT,KCFJCXSYJLR,XSMLL,ZCFZL,TOTAL_ASSETS_PK,TOTAL_EQUITY_PK,OPERATE_PROFIT_PK,NETCASH_OPERATE_PK,TOTALOPERATEREVETZ,PARENTNETPROFITTZ,ROEJQ', `(SECURITY_CODE="${code}")(REPORT_DATE>='${iso(start)}')`, 'REPORT_DATE', 1, 200);
+    return rows.map(r => ({ rep: d8(r.REPORT_DATE), ann: d8(r.NOTICE_DATE), rev: num(r.TOTALOPERATEREVE), np: num(r.PARENTNETPROFIT), dnp: num(r.KCFJCXSYJLR), gm: num(r.XSMLL), lev: num(r.ZCFZL), ta: num(r.TOTAL_ASSETS_PK), eq: num(r.TOTAL_EQUITY_PK), op: num(r.OPERATE_PROFIT_PK), cfo: num(r.NETCASH_OPERATE_PK), revY: num(r.TOTALOPERATEREVETZ), npY: num(r.PARENTNETPROFITTZ), roe: num(r.ROEJQ) }));
+  }
+  async function search(q) {
+    if (/^\d{6}$/.test(q)) return [{ code: q, name: '' }];
+    return retry(() => { window.v_hint = undefined; return script(`https://smartbox.gtimg.cn/s3/?v=2&q=${encodeURIComponent(q)}&t=all`, () => String(window.v_hint || '').split('^').map(x => x.split('~')).filter(x => /^(sh|sz|bj)$/.test(x[0]) && /^GP-A/.test(x[4] || '')).slice(0, 8).map(x => ({ code: x[1], name: x[2] })), 8000); });
+  }
+  const INDEX = { 沪深300: '1', 上证50: '2', 中证500: '3', 科创50: '4', 中证1000: '7' };
+  const members = async nm => (await em('RPT_INDEX_TS_COMPONENT', 'SECURITY_CODE,SECURITY_NAME_ABBR', `(TYPE="${INDEX[nm]}")`, 'SECURITY_CODE', 1, 2000)).map(r => ({ code: r.SECURITY_CODE, name: r.SECURITY_NAME_ABBR }));
+
+  // ---- 浏览器缓存（IndexedDB，存不了就跳过） ----
+  let db; const open = () => db ||= new Promise(r => { try { const q = indexedDB.open('mf-lab', 1); q.onupgradeneeded = () => q.result.createObjectStore('s'); q.onsuccess = () => r(q.result); q.onerror = () => r(null); } catch (e) { r(null); } });
+  const cget = async k => { const d = await open(); if (!d) return null; return new Promise(r => { try { const q = d.transaction('s').objectStore('s').get(k); q.onsuccess = () => r(q.result && Date.now() - q.result.at < 4 * 36e5 ? q.result.v : null); q.onerror = () => r(null); } catch (e) { r(null); } }); };
+  const cput = async (k, v) => { const d = await open(); if (d) try { d.transaction('s', 'readwrite').objectStore('s').put({ at: Date.now(), v }, k); } catch (e) { /* 空间不足等 */ } };
+
+  async function stock(code, start) { // 建模用的一只股票：估值 + 财报 + 日线
+    const key = `v2|${code}|${start}`, hit = await cget(key); if (hit) return hit;
+    const [v, fin, k] = await Promise.all([valuation(code, start), finance(code, shift(start, -1300)).catch(() => []), kline(code, start, today()).then(x => x.k).catch(() => null)]);
+    if (v.d.length < 30) throw new Error('数据不足'); const o = { ...v, fin, k }; if (fin.length && k) cput(key, o); return o;
+  }
+  async function index(symbol, start) { const key = `v2|${symbol}|${start}`, hit = await cget(key); if (hit) return hit; const { k } = await kline('', start, today(), symbol); const o = { d: k.d, c: k.c }; if (k.d.length) cput(key, o); return o; }
+  // 查询用：任意区间日线，按比例复权
+  async function query(code, start, end) {
+    const [kr, v, fin] = await Promise.all([kline(code, start, end), end >= 20180102 ? valuation(code, Math.max(shift(start, -20), 20180102)).catch(() => null) : null, finance(code, shift(end, -1200)).catch(() => [])]);
+    const k = kr.k; if (!k.d.length) throw new Error('这个区间没有交易数据');
+    const chg = new Map(), val = new Map(); if (v) v.d.forEach((d, i) => { chg.set(d, v.chg[i]); val.set(d, i); });
+    const n = k.d.length, r = new Array(n).fill(0); let ev = 0, miss = 0;
+    for (let i = 1; i < n; i++) {
+      r[i] = k.c[i] / k.c[i - 1] - 1; if (!k.ex[i]) continue; ev++;
+      if (M.ok(chg.get(k.d[i]))) { r[i] = chg.get(k.d[i]) / 100; continue; }
+      const t = k.ex[i], g = re => { const m = t.match(re); return m ? +m[1] : 0; }, cash = g(/派([\d.]+)/), sh = g(/送([\d.]+)/) + g(/转增?([\d.]+)/);
+      if (cash || sh) r[i] = k.c[i] * (1 + sh / 10) / (k.c[i - 1] - cash / 10) - 1; else miss++;
+    }
+    const f = new Array(n).fill(1); for (let i = n - 2; i >= 0; i--) f[i] = f[i + 1] * (k.c[i + 1] / k.c[i]) / (1 + r[i + 1]); // 前复权比例
+    const last = v && val.has(k.d[n - 1]) ? val.get(k.d[n - 1]) : -1;
+    return { code, name: kr.name || (v && v.name) || code, ind: v ? v.ind : '', k, r, f, ev, miss, val: last >= 0 ? { pe: v.pe[last], pb: v.pb[last], mc: v.mc[last] } : null, pe: v ? k.d.map(d => val.has(d) ? v.pe[val.get(d)] : NaN) : null, pb: v ? k.d.map(d => val.has(d) ? v.pb[val.get(d)] : NaN) : null, fin };
+  }
+  return { stock, index, query, search, members, INDEX, today, shift, iso, d8, sym };
+})();
+
+// ===================== 7. 模拟数据（接口打不开时用来体验功能，不是真实行情） =====================
+function demoData(N = 48, seed = 7) {
+  const R = M.rng(seed), nr = () => { let u = 0; while (!u) u = R(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * R()); };
+  const cal = []; for (let t = Date.UTC(2020, 9, 1); t <= Date.UTC(2026, 11, 24); t += 864e5) { const w = new Date(t).getUTCDay(); if (w && w < 6) cal.push(+new Date(t).toISOString().slice(0, 10).replace(/-/g, '')); }
+  const T = cal.length, fac = Array.from({ length: T }, () => ({ m: .0002 + .011 * nr(), s: .00012 + .006 * nr(), h: .00015 + .005 * nr(), r: .0001 + .003 * nr(), c: .0001 + .003 * nr() }));
+  const bench = { d: cal, c: [] }; let b = 4000; fac.forEach(f => { b *= 1 + f.m - .1 * f.s; bench.c.push(+b.toFixed(2)); });
+  const truth = [], raws = [];
+  for (let i = 0; i < N; i++) {
+    const zs = i % 2 ? 1 : -1, zh = [-1, 0, 1][Math.floor(i / 2) % 3], zr = [-1, 0, 1][Math.floor(i / 6) % 3], zc = [1, -1, 0][Math.floor(i / 4) % 3], be = .8 + .5 * R(), tb = .5 + 3 * R();
+    truth.push({ m: be, s: .7 * zs, h: .7 * zh, r: .7 * zr, c: .7 * zc });
+    const sh = Math.round((zs > 0 ? 3e8 : 6e9) * (.7 + .6 * R())), p0 = 8 + 20 * R(), pb0 = Math.exp(.9 - .6 * zh + .15 * nr()), eq0 = p0 * sh / pb0, roeA = Math.max(.02, .1 + .06 * zr + .01 * nr()), g = .1 - .08 * zc, at = .6 + .5 * R(), gm = 15 + 45 * R(), lv = .3 + .4 * R();
+    const fin = []; for (let y = 2017; y <= 2026; y++) for (let q = 1; q <= 4; q++) { const e = eq0 * (1 + g) ** (y - 2020.75 + q / 4), md = [331, 630, 930, 1231][q - 1], rep = y * 1e4 + md, ann = [y * 1e4 + 428, y * 1e4 + 825, y * 1e4 + 1026, (y + 1) * 1e4 + 415][q - 1]; if (ann > 20261224) continue; const np = e * roeA * q / 4 * (1 + .05 * nr()), ta = e / (1 - lv); fin.push({ rep, ann, rev: ta * at * q / 4, np, dnp: np * .92, gm, lev: lv * 100, ta, eq: e, op: np * 1.2, cfo: np * (1 + .3 * nr()), revY: g * 100, npY: g * 100, roe: roeA * 100 * q / 4 }); }
+    const o = { code: String(900001 + i), name: `模拟${String(i + 1).padStart(2, '0')}`, ind: '模拟行业', d: cal, c: [], chg: [], mc: [], fmc: [], pe: [], pb: [], ps: [], pcf: [], fin, k: { d: cal, o: [], c: [], h: [], l: [], v: [], to: [], amt: [] } };
+    let p = p0, lt = 0;
+    for (let t = 0; t < T; t++) {
+      lt = .97 * lt + .12 * nr(); const to = tb * Math.exp(lt), f = fac[t], prev = p;
+      const r = Math.max(-.1, Math.min(.1, be * f.m + .7 * (zs * f.s + zh * f.h + zr * f.r + zc * f.c) - .00045 * lt / .5 + .016 * nr())); // 换手高 → 之后收益偏低
+      p *= 1 + r; const eq = eq0 * (1 + g) ** (t / 261), mc = p * sh; o.c.push(+p.toFixed(3)); o.chg.push(r * 100); o.mc.push(mc); o.fmc.push(mc * .85); o.pb.push(mc / eq); o.pe.push(mc / (eq * roeA)); o.ps.push(mc / (eq / (1 - lv) * at)); o.pcf.push(mc / (eq * roeA));
+      const op = prev * (1 + .004 * nr()), hi = Math.max(op, p) * (1 + .006 * R()), lo = Math.min(op, p) * (1 - .006 * R()); o.k.o.push(op); o.k.c.push(+p.toFixed(3)); o.k.h.push(hi); o.k.l.push(lo); o.k.to.push(to); o.k.v.push(sh * .85 * to / 1e4); o.k.amt.push(sh * .85 * to / 100 * p / 1e4);
+    }
+    raws.push(o);
+  }
+  return { raws, bench, truth };
+}
+
+
+// ===================== 8. 图表（SVG，自适应宽度，带悬停读数） =====================
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const Chart = (() => {
+  const live = new Map();
+  let tm; addEventListener('resize', () => { clearTimeout(tm); tm = setTimeout(redraw, 120); });
+  function redraw() { for (const [el, f] of live) if (!el.isConnected) live.delete(el); else if (el.clientWidth) f(); }
+  const mount = (el, f) => { el.classList.add('ch'); live.set(el, f); if (el.clientWidth) f(); };
+  function ticks(a, b, n = 5) { const s = (b - a) / n || 1, p = 10 ** Math.floor(Math.log10(s)), k = [1, 2, 2.5, 5, 10].find(x => x * p >= s) * p, o = []; for (let v = Math.ceil(a / k - 1e-9) * k; v <= b + 1e-9 * k; v += k) o.push(Math.abs(v) < k * 1e-6 ? 0 : v); return o; }
+  const pathOf = (v, X, Y) => { let d = '', pen = 0; for (let i = 0; i < v.length; i++) { if (!M.ok(v[i])) { pen = 0; continue; } d += (pen ? 'L' : 'M') + X(i).toFixed(1) + ' ' + Y(v[i]).toFixed(1); pen = 1; } return d; };
+  function hover(el, n, X, L, W, mk, html, H, B) {
+    const svg = el.querySelector('svg'), g = document.createElementNS('http://www.w3.org/2000/svg', 'g'); svg.appendChild(g); const tip = document.createElement('div'); tip.className = 'tip'; tip.hidden = true; el.appendChild(tip);
+    const mv = e => { const r = svg.getBoundingClientRect(), x = e.clientX - r.left; let i = Math.round((x - X(0)) / ((X(n - 1) - X(0)) / Math.max(1, n - 1))); i = Math.max(0, Math.min(n - 1, i)); g.innerHTML = `<line x1="${X(i)}" x2="${X(i)}" y1="6" y2="${H - B}" class="z" stroke-dasharray="3 3"/>` + mk(i); tip.innerHTML = html(i); tip.hidden = false; const w = tip.offsetWidth; tip.style.left = Math.max(0, Math.min(W - w, X(i) + (X(i) > W / 2 ? -w - 10 : 10))) + 'px'; tip.style.top = '8px'; };
+    svg.addEventListener('pointermove', mv); svg.addEventListener('pointerdown', mv); svg.addEventListener('pointerleave', () => { g.innerHTML = ''; tip.hidden = true; });
+  }
+  function xlab(x, X, W, L, H) { const n = x.length, k = Math.max(1, Math.min(Math.floor((W - L) / 125), n - 1, 8)); let o = ''; for (let j = 0; j <= k; j++) { const i = Math.round(j * (n - 1) / k); o += `<text x="${X(i)}" y="${H - 5}" text-anchor="${j === 0 ? 'start' : j === k ? 'end' : 'middle'}">${esc(x[i])}</text>`; } return o; }
+  // series: [{name,color,v,dash}]
+  function line(el, { x, series, h = 260, fmt = v => v.toFixed(2), log = false, zero = false, xl }) {
+    const legend = series.length > 1 ? `<div class="lg">${series.map(s => `<span><i style="background:${s.color}"></i>${esc(s.name)}</span>`).join('')}</div>` : '';
+    mount(el, () => {
+      const W = el.clientWidth, L = 54, R = 10, T = 10, B = 24, n = x.length; let lo = Infinity, hi = -Infinity; series.forEach(s => s.v.forEach(v => { if (M.ok(v)) { lo = Math.min(lo, v); hi = Math.max(hi, v); } })); if (zero) { lo = Math.min(lo, 0); hi = Math.max(hi, 0); } if (!(hi > lo)) { hi = lo + 1; }
+      const f = log ? Math.log : v => v, a = f(lo), b = f(hi), pad = (b - a) * .05, X = i => L + (W - L - R) * (n > 1 ? i / (n - 1) : .5), Y = v => T + (h - T - B) * (1 - (f(v) - a + pad) / (b - a + 2 * pad));
+      const tk = ticks(lo, hi, 5);
+      el.innerHTML = legend + `<svg height="${h}" role="img" aria-label="${esc(series.map(s => s.name).join('、'))}走势">${tk.map(v => `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" class="${v === 0 && zero ? 'z' : 'gl'}"/><text x="${L - 6}" y="${Y(v) + 4}" text-anchor="end">${fmt(v)}</text>`).join('')}${xlab(xl || x, X, W, L, h)}${series.map(s => `<path d="${pathOf(s.v, X, Y)}" fill="none" stroke="${s.color}" stroke-width="2" stroke-linejoin="round" ${s.dash ? 'stroke-dasharray="5 4"' : ''}/>`).join('')}<rect x="${L}" y="0" width="${W - L}" height="${h}" fill="transparent"/></svg>`;
+      hover(el, n, X, L, W, i => series.map(s => M.ok(s.v[i]) ? `<circle cx="${X(i)}" cy="${Y(s.v[i])}" r="4" fill="${s.color}" stroke="var(--sf)" stroke-width="2"/>` : '').join(''), i => `<b>${esc(x[i])}</b><br>${series.map(s => `${esc(s.name)}　${M.ok(s.v[i]) ? fmt(s.v[i]) : '无'}`).join('<br>')}`, h, B);
+    });
+  }
+  function bars(el, { x, v, h = 190, fmt, colors, labels = false, line: ln }) { // 正红负绿或指定颜色
+    mount(el, () => {
+      const W = el.clientWidth, L = 54, R = 10, T = labels ? 22 : 10, B = 24, n = x.length, lo = Math.min(0, ...v.filter(M.ok)), hi = Math.max(0, ...v.filter(M.ok)) || 1e-9, Y = q => T + (h - T - B - (labels ? 14 : 0)) * (1 - (q - lo) / (hi - lo)), st = (W - L - R) / n, bw = Math.max(1, Math.min(60, st - 2)), X = i => L + st * (i + .5);
+      const xs = labels ? x.map((q, i) => `<text x="${X(i)}" y="${h - 5}" text-anchor="middle">${esc(q)}</text>`).join('') : xlab(x, X, W, L, h);
+      el.innerHTML = `<svg height="${h}" role="img" aria-label="柱状图">${ticks(lo, hi, 4).map(q => `<line x1="${L}" x2="${W - R}" y1="${Y(q)}" y2="${Y(q)}" class="${q === 0 ? 'z' : 'gl'}"/><text x="${L - 6}" y="${Y(q) + 4}" text-anchor="end">${fmt(q)}</text>`).join('')}${v.map((q, i) => !M.ok(q) ? '' : `<rect x="${X(i) - bw / 2}" y="${Math.min(Y(q), Y(0))}" width="${bw}" height="${Math.max(1, Math.abs(Y(q) - Y(0)))}" rx="${Math.min(3, bw / 4)}" fill="${colors ? colors[i] : 'var(--s1)'}"/>` + (labels ? `<text x="${X(i)}" y="${q >= 0 ? Y(q) - 6 : Y(q) + 15}" text-anchor="middle" style="fill:var(--ink)">${fmt(q)}</text>` : '')).join('')}${ln ? `<path d="${pathOf(ln, X, Y)}" fill="none" stroke="var(--s2)" stroke-width="2"/>` : ''}<rect x="${L}" y="0" width="${W - L}" height="${h}" fill="transparent"/></svg>`;
+      hover(el, n, X, L, W, () => '', i => `<b>${esc(x[i])}</b><br>${M.ok(v[i]) ? fmt(v[i]) : '无'}${ln && M.ok(ln[i]) ? `<br>累计均值 ${fmt(ln[i])}` : ''}`, h, B);
+    });
+  }
+  function hbar(el, { rows, fmt }) { // rows: [{name,v,color}]
+    mount(el, () => {
+      const W = el.clientWidth, L = Math.min(150, W * .36), R = 62, rh = 28, h = rows.length * rh + 8, lo = Math.min(0, ...rows.map(r => r.v)), hi = Math.max(0, ...rows.map(r => r.v)), sp = hi - lo || 1, lp = lo < 0 ? 58 : 0, X = v => L + lp + (W - L - lp - R) * (v - lo) / sp;
+      el.innerHTML = `<svg height="${h}" role="img" aria-label="条形图"><line x1="${X(0)}" x2="${X(0)}" y1="0" y2="${h}" class="z"/>${rows.map((r, i) => { const a = X(Math.min(0, r.v)), w = Math.max(1, Math.abs(X(r.v) - X(0))), y = i * rh + 4; return `<text x="${L - 8}" y="${y + 15}" text-anchor="end" style="fill:var(--ink)">${esc(r.name)}</text><rect x="${a}" y="${y + 2}" width="${w}" height="18" rx="3" fill="${r.color || (r.v >= 0 ? 'var(--up)' : 'var(--dn)')}"/><text x="${r.v >= 0 ? a + w + 6 : a - 6}" y="${y + 15}" text-anchor="${r.v >= 0 ? 'start' : 'end'}">${fmt(r.v)}</text>`; }).join('')}</svg>`;
+    });
+  }
+  function candle(el, { b, h = 380 }) { // b:[{d,o,h,l,c,v}]
+    mount(el, () => {
+      const W = el.clientWidth, L = 54, R = 10, T = 10, B = 24, vh = 74, n = b.length, lo = Math.min(...b.map(q => q.l)), hi = Math.max(...b.map(q => q.h)), pb = h - B - vh - 10, Y = v => T + (pb - T) * (1 - (v - lo) / (hi - lo || 1)), st = (W - L - R) / n, bw = Math.max(1, Math.min(14, st * .7)), X = i => L + st * (i + .5), mv = Math.max(...b.map(q => q.v)) || 1;
+      let s = ticks(lo, hi, 5).map(v => `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" class="gl"/><text x="${L - 6}" y="${Y(v) + 4}" text-anchor="end">${v >= 1000 ? v.toFixed(0) : v.toFixed(v < 10 ? 2 : 1)}</text>`).join('');
+      s += `<text x="${L - 6}" y="${h - B - vh + 12}" text-anchor="end">成交量</text>`;
+      b.forEach((q, i) => { const u = q.c >= q.o, c = u ? 'var(--up)' : 'var(--dn)', y = Y(Math.max(q.o, q.c)), hh = Math.max(1, Math.abs(Y(q.o) - Y(q.c))), vv = vh * q.v / mv; s += `<line x1="${X(i)}" x2="${X(i)}" y1="${Y(q.h)}" y2="${Y(q.l)}" stroke="${c}"/><rect x="${X(i) - bw / 2}" y="${y}" width="${bw}" height="${hh}" fill="${c}"/><rect x="${X(i) - bw / 2}" y="${h - B - vv}" width="${bw}" height="${vv}" fill="${c}" opacity=".45"/>`; });
+      el.innerHTML = `<svg height="${h}" role="img" aria-label="K 线图">${s}${xlab(b.map(q => q.d), X, W, L, h)}<rect x="${L}" y="0" width="${W - L}" height="${h}" fill="transparent"/></svg>`;
+      hover(el, n, X, L, W, () => '', i => { const q = b[i], p = i ? b[i - 1].c : q.o; return `<b>${q.d}</b><br>开 ${q.o.toFixed(2)}　收 ${q.c.toFixed(2)}<br>高 ${q.h.toFixed(2)}　低 ${q.l.toFixed(2)}<br>涨跌 ${((q.c / p - 1) * 100).toFixed(2)}%`; }, h, B);
+    });
+  }
+  return { line, bars, hbar, candle, redraw };
+})();
+
+// ===================== 9. 界面 =====================
+const $ = id => document.getElementById(id), iso = DATA.iso;
+const pc = (v, d = 2, sign = true) => M.ok(v) ? (sign && v > 0 ? '+' : '') + (v * 100).toFixed(d) + '%' : '无';
+const nf = (v, d = 2) => M.ok(v) ? v.toFixed(d) : '无', cl = v => v > 0 ? 'up' : v < 0 ? 'dn' : '';
+const sp = (v, d = 2) => `<span class="${cl(v)}">${pc(v, d)}</span>`;
+const yi = v => M.ok(v) ? Math.abs(v) >= 1e12 ? (v / 1e12).toFixed(2) + ' 万亿' : (v / 1e8).toFixed(Math.abs(v) >= 1e10 ? 0 : 2) + ' 亿' : '无';
+const msg = (el, t, info) => { $(el).innerHTML = t ? `<div class="msg ${info ? 'i' : ''}">${t}</div>` : ''; };
+const tick0 = () => new Promise(r => setTimeout(r, 0));
+const COL = ['var(--s1)', 'var(--s2)', 'var(--s3)', 'var(--s4)', 'var(--s5)'];
+const BASE = '600519 300750 601318 600036 000858 000333 600900 601899 002594 600276 601088 600030 601857 600028 000651 600309 002415 300760 601668 601012 600887 002475 600031 600050 002531 000012 002518 600350 002064 000026 600060 002557 000513 600873 002043 600566 000791 002010 600161 002153 600327 002187 600479 002327 600057 000690 002216 600755'.split(' ');
+const PRE = { 三因子特征: ['BETA', 'SIZE', 'BP'], 四因子特征: ['BETA', 'SIZE', 'BP', 'MOM12'], 五因子特征: ['BETA', 'SIZE', 'BP', 'OPE', 'AG'], 低换手反转: ['TURN20', 'STDTURN', 'REV20', 'ILLIQ', 'VOL20'], 质量价值: ['EP', 'BP', 'CFP', 'ROE', 'GM', 'ACC', 'LEV'], 每类一个: ['SIZE', 'BP', 'ROE', 'SUE', 'AG', 'MOM12', 'IVOL', 'TURN20', 'BIAS'] };
+const S = { demo: false, p: null, D: null, Z: null, hl: null, res: null, ids: new Set(PRE.每类一个), man: {}, model: 'ff3', q: [], label: '', busy: false, extra: new Map(), seq: 0 };
+
+// ---- 标签页 ----
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => go(b.dataset.t));
+function go(t) { document.querySelectorAll('nav button').forEach(b => { const on = b.dataset.t === t; b.setAttribute('aria-selected', on); $('t-' + b.dataset.t).hidden = !on; }); Chart.redraw(); if (t === 'data' && !S.q.length && !S.demo) runQuery('600519'); }
+
+// ---- 股票搜索框 ----
+function suggest(id, pick) {
+  const inp = $(id), ul = inp.parentElement.querySelector('ul'); let tm, list = [], n = 0;
+  const hide = () => { ul.hidden = true; }, choose = x => { inp.value = x.code; inp.dataset.name = x.name; hide(); pick && pick(x.code); };
+  inp.oninput = () => { clearTimeout(tm); const q = inp.value.trim(); if (!q || /^\d{6}$/.test(q)) return hide(); tm = setTimeout(async () => { const k = ++n, loc = S.p ? S.p.S.filter(s => s.code.startsWith(q) || s.name.includes(q)).map(s => ({ code: s.code, name: s.name })) : []; let r = []; if (!S.demo) try { r = await DATA.search(q); } catch (e) { /* 搜索接口失败时仍可输入代码 */ } if (k !== n) return; const seen = new Set(); list = [...loc, ...r].filter(x => !seen.has(x.code) && seen.add(x.code)).slice(0, 8); ul.innerHTML = list.map((x, i) => `<li data-i="${i}">${esc(x.code)}　${esc(x.name)}</li>`).join(''); ul.hidden = !list.length; }, 220); };
+  ul.onpointerdown = e => { const li = e.target.closest('li'); if (li) { e.preventDefault(); choose(list[li.dataset.i]); } };
+  inp.onblur = () => setTimeout(hide, 150); inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); if (!ul.hidden && list[0]) choose(list[0]); else pick && resolve(id).then(c => c && pick(c)); } if (e.key === 'Escape') hide(); };
+}
+async function resolve(id) { const q = $(id).value.trim(); if (/^\d{6}$/.test(q)) return q; if (!q) return null; const loc = S.p && S.p.S.find(s => s.name === q); if (loc) return loc.code; if (S.demo) return null; const r = await DATA.search(q).catch(() => []); if (r[0]) { $(id).value = r[0].code; return r[0].code; } return null; }
+
+// ---- 股票池加载 ----
+function prog(v, t) { $('pbar').hidden = v === null; if (v !== null) $('pbar').firstElementChild.style.width = v * 100 + '%'; if (t) $('pstat').innerHTML = t; }
+async function loadPool(codes, years, label) {
+  const me = ++S.seq; S.busy = true; $('pbtn').disabled = true; $('perr').innerHTML = ''; const td = DATA.today(), want = DATA.shift(td, -365 * years), ds = Math.max(DATA.shift(want, -400), 20180102), start = Math.max(want, DATA.shift(ds, 395));
+  const raws = [], fail = []; let done = 0, i = 0, dead = false; prog(0, `正在下载 <b>${esc(label)}</b>，0 / ${codes.length}`);
+  const bp = DATA.index('sh000300', ds).catch(() => null);
+  await Promise.all(Array.from({ length: 5 }, async () => { while (i < codes.length && !dead) { const c = codes[i++]; try { raws.push(await DATA.stock(c, ds)); } catch (e) { fail.push(c); if (!raws.length && fail.length >= 6) dead = true; } prog(++done / codes.length * .8, `正在下载 <b>${esc(label)}</b>，${done} / ${codes.length}`); } }));
+  const bench = await bp; if (me !== S.seq) return;
+  if (raws.length < 20) { S.busy = false; $('pbtn').disabled = false; prog(null, '<b>没有加载到足够的股票</b>'); $('perr').innerHTML = `<div class="msg">只拿到 ${raws.length} 只股票的数据，至少需要 20 只。可能是网络拦截了行情接口，可以关掉广告拦截或代理后重试。<div class="row" style="margin-top:8px"><button class="b s" id="e-re">重试</button><button class="b s" id="e-demo">先用模拟数据体验</button></div></div>`; $('e-re').onclick = () => loadPool(codes, years, label); $('e-demo').onclick = useDemo; return; }
+  raws.sort((a, b) => codes.indexOf(a.code) - codes.indexOf(b.code)); S.demo = false; S.ds = ds; S.codes = raws.map(r => r.code); S.years = years; S.label = S.base = label; S.added = 0;
+  const nok = raws.filter(r => !r.k).length, nf0 = raws.filter(r => !r.fin.length).length;
+  const w = []; if (fail.length) w.push(`${fail.length} 只没有加载到：${fail.slice(0, 12).join('、')}${fail.length > 12 ? ' 等' : ''}`); if (nok) w.push(`${nok} 只缺成交量数据，流动性因子对它们按平均值处理`); if (nf0) w.push(`${nf0} 只缺财报数据`); if (!bench) w.push('沪深300 没有加载到，对比曲线会缺少它');
+  if (w.length) $('perr').innerHTML = `<div class="msg">${esc(w.join('；'))}。</div>`;
+  await setPool(raws, bench, start);
+}
+async function useDemo() { S.seq++; const d = demoData(); S.demo = true; S.label = '模拟数据'; S.codes = d.raws.map(r => r.code); S.q = []; $('perr').innerHTML = ''; await setPool(d.raws, d.bench, 20211224); }
+async function setPool(raws, bench, start) {
+  S.busy = true; $('demo').hidden = !S.demo; prog(.82, '正在计算因子'); await tick0(); S.extra.clear(); S.raws = raws; S.benchRaw = bench; S.start = start;
+  const p = S.p = Panel.build(raws, bench, start), a = iso(p.cal[p.t0]), b = iso(p.cal[p.T - 1]); S.D = null; S.res = null;
+  for (const [i, v] of [['c-a', a], ['c-b', b]]) { $(i).min = a; $(i).max = b; $(i).value = v; }
+  if (!p.S.some(s => s.code === $('c-code').value)) $('c-code').value = p.S[0].code;
+  $('c-mkt').options[1].disabled = !p.bench; if (!p.bench) $('c-mkt').value = 'pool';
+  S.ff = null; await runClassic(); await runModel(true);
+  prog(null, `<b>${esc(S.label)}</b>　${p.S.length} 只，${a} 至 ${b}`); S.busy = false; $('pbtn').disabled = false;
+}
+$('pbtn').onclick = () => { $('g-msg').innerHTML = ''; $('g-codes').value ||= (S.codes || BASE).join(' '); $('pdlg').showModal(); };
+$('g-src').onchange = () => { const v = $('g-src').value; $('g-smp').hidden = !DATA.INDEX[v]; $('g-mine').hidden = v !== 'mine'; };
+$('g-demo').onclick = e => { e.preventDefault(); $('pdlg').close(); useDemo(); };
+$('g-go').onclick = async e => {
+  e.preventDefault(); const src = $('g-src').value, y = +$('g-y').value; let codes = BASE, label = '均衡池';
+  if (src === 'mine') { codes = [...new Set($('g-codes').value.match(/\d{6}/g) || [])]; label = '自选股票池'; if (codes.length < 20) return msg('g-msg', `现在是 ${codes.length} 只，至少需要 20 只才能分组和检验。`); }
+  else if (DATA.INDEX[src]) { $('g-go').disabled = true; try { const m = await DATA.members(src), n = Math.max(20, Math.min(200, +$('g-n').value || 60)), sd = +$('g-seed').value || 0, r = M.rng(sd), o = m.map(x => [r(), x.code]).sort((a, b) => a[0] - b[0]); codes = o.slice(0, n).map(x => x[1]); label = `${src} 抽样 ${codes.length} 只（种子 ${sd}）`; } catch (err) { return msg('g-msg', `没有拿到${src}成分股名单：${esc(err.message)}`); } finally { $('g-go').disabled = false; } }
+  $('pdlg').close(); loadPool(codes, y, label);
+};
+async function addToPool(code) { if (S.busy || S.demo || S.p.S.some(s => s.code === code)) return; const raw = await DATA.stock(code, S.ds); S.codes.push(code); S.added = (S.added || 0) + 1; S.label = `${S.base}（另加 ${S.added} 只）`; await setPool([...S.raws, raw], S.benchRaw, S.start); }
+
+// ---- 三因子 / 五因子 ----
+const FN = { MKT: ['市场', 'MKT'], SMB: ['规模（小减大）', 'SMB'], HML: ['价值（高 B/M 减低 B/M）', 'HML'], UMD: ['动量（赢家减输家）', 'UMD'], RMW: ['盈利（高减低）', 'RMW'], CMA: ['投资（保守减激进）', 'CMA'] }, FC = { MKT: COL[0], SMB: COL[1], HML: COL[2], UMD: COL[3], RMW: COL[3], CMA: COL[4] };
+$('c-model').innerHTML = Object.entries(Classic.MODELS).map(([k, m]) => `<button class="b s" data-m="${k}">${m.name}</button>`).join('');
+$('c-model').onclick = e => { const b = e.target.closest('button'); if (b) { S.model = b.dataset.m; runClassic(); } };
+const eqOf = m => `<i>R<sub>i</sub></i> − <i>R<sub>f</sub></i> = <i>α</i> + ${Classic.MODELS[m].f.map(f => `<i>β</i><sub>${f}</sub>·${f}`).join(' + ')} + <i>ε</i>`;
+async function getStock(code) { const s = S.p.S.find(x => x.code === code); if (s) return s; if (S.extra.has(code)) return S.extra.get(code); if (S.demo) throw new Error('模拟数据里没有这个代码，可选 900001 到 900048'); const o = Panel.align(await DATA.stock(code, S.ds), S.p.cal); S.extra.set(code, o); return o; }
+async function runClassic() {
+  document.querySelectorAll('#c-model button').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === S.model)); $('c-eq').innerHTML = eqOf(S.model); if (!S.p) return;
+  msg('c-msg', '正在计算', true); const p = S.p; let s; const code = await resolve('c-code'); if (!code) return msg('c-msg', '没有找到这只股票，请输入 6 位代码。'); try { s = await getStock(code); } catch (e) { return msg('c-msg', `没有拿到 ${esc(code)} 的数据：${esc(e.message)}`); } if (p !== S.p) return;
+  const rfv = Math.max(0, +$('c-rf').value || 0) / 100, key = $('c-mkt').value + rfv; if (!S.ff || S.ffk !== key) { S.ff = Classic.build(p, { mktSrc: $('c-mkt').value, rf: rfv }); S.ffk = key; }
+  const ff = S.ff, a = p.cal.findIndex(d => d >= DATA.d8($('c-a').value)), b = p.cal.reduce((q, d, i) => d <= DATA.d8($('c-b').value) ? i : q, 0), fr = $('c-freq').value, all = Object.keys(Classic.MODELS).map(m => Classic.fit(p, ff, s, m, fr, Math.max(a, 0), b)), r = all[Object.keys(Classic.MODELS).indexOf(S.model)];
+  if (!r) { $('c-out').innerHTML = ''; return msg('c-msg', '样本太少，至少需要 24 期。请拉长时间段，或者把频率改成周或日。'); }
+  msg('c-msg', ff.minCell < 3 ? `股票池偏小，有的分组里最少只剩 ${ff.minCell} 只股票，因子收益会带较多个股噪音。换成 100 只以上的池子会更可靠。` : '');
+  const sig = t => Math.abs(t) >= 1.96, B = Object.fromEntries(r.names.map((n, i) => [n, [r.beta[i + 1], r.t[i + 1]]])), say = [];
+  say.push(`${Classic.MODELS[S.model].name}模型解释了 ${pc(r.r2, 0, false)} 的收益波动`); say.push(`市场每涨 1%，它平均涨 ${nf(B.MKT[0])}%`);
+  if (B.SMB && sig(B.SMB[1])) say.push(B.SMB[0] > 0 ? '走势偏小盘' : '走势偏大盘'); if (B.HML && sig(B.HML[1])) say.push(B.HML[0] > 0 ? '偏价值股' : '偏成长股'); if (B.RMW && sig(B.RMW[1])) say.push(B.RMW[0] > 0 ? '与高盈利公司同步' : '与低盈利公司同步'); if (B.CMA && sig(B.CMA[1])) say.push(B.CMA[0] > 0 ? '与扩张保守的公司同步' : '与扩张激进的公司同步'); if (B.UMD && sig(B.UMD[1])) say.push(B.UMD[0] > 0 ? '与强势股同步' : '与弱势股同步');
+  say.push(sig(r.t[0]) ? `扣除因子后的 α 年化 ${pc(r.alphaAnn, 1)}，统计上显著` : `α 年化 ${pc(r.alphaAnn, 1)}，但统计上不显著，不能当成稳定的超额收益`);
+  $('c-out').innerHTML = `<section class="card"><h2>${esc(s.name)} ${esc(s.code)} 的${Classic.MODELS[S.model].name}回归</h2><p>${say.join('；')}。</p>
+   <div class="scroll"><table><thead><tr><th>项</th><th class="n">系数</th><th class="n">标准误</th><th class="n">t 值</th><th>是否显著（5%）</th></tr></thead><tbody><tr><td>α（年化）</td><td class="n">${sp(r.alphaAnn)}</td><td class="n">${pc(r.alphaSe, 2, false)}</td><td class="n">${nf(r.t[0])}</td><td>${sig(r.t[0]) ? '显著' : '不显著'}</td></tr>${r.names.map((n, i) => `<tr><td>${n}　<span class="mu">${FN[n][0]}</span></td><td class="n">${nf(r.beta[i + 1], 3)}</td><td class="n">${nf(r.se[i + 1], 3)}</td><td class="n">${nf(r.t[i + 1])}</td><td>${sig(r.t[i + 1]) ? '显著' : '不显著'}</td></tr>`).join('')}</tbody></table></div>
+   <div class="kv"><div><span>R²</span><b>${nf(r.r2, 3)}</b></div><div><span>调整后 R²</span><b>${nf(r.adjR2, 3)}</b></div><div><span>样本</span><b>${r.n} ${{ D: '日', W: '周', M: '月' }[fr]}</b></div><div><span>特质波动（年化）</span><b>${pc(r.idio, 1, false)}</b></div></div><p class="note">标准误为 Newey-West（滞后 ${r.lag} 期），已考虑异方差和自相关。</p></section>
+   <div class="two"><section class="card"><h3>四个模型对照</h3><div class="scroll"><table><thead><tr><th>模型</th><th class="n">α（年化）</th><th class="n">α 的 t 值</th><th class="n">调整后 R²</th></tr></thead><tbody>${all.map((x, i) => x ? `<tr class="go ${x.model === S.model ? 'hit' : ''}" data-m="${x.model}"><td>${Classic.MODELS[x.model].name}</td><td class="n">${sp(x.alphaAnn)}</td><td class="n">${nf(x.t[0])}</td><td class="n">${nf(x.adjR2, 3)}</td></tr>` : '').join('')}</tbody></table></div><p class="note" style="margin-top:10px">加因子后调整 R² 没有上升，说明新因子对这只股票没有帮助。点一行切换模型。</p></section>
+   <section class="card"><h3>超额收益从哪里来（年化）</h3><div id="c-con"></div><p class="note" style="margin-top:8px">各条相加等于这段时间的年化平均超额收益 ${pc(r.meanEx, 1)}。</p></section></div>
+   <section class="card"><h3>模型给出的预期收益</h3><p>如果各因子未来的平均收益和这段历史一样，且 α 归零，模型隐含的年化收益是 <b>${pc(r.exp + ff.rf, 1)}</b>（无风险 ${pc(ff.rf, 1, false)} + 因子部分 ${pc(r.exp, 1)}）。</p><p class="note">因子部分的标准误有 ${pc(r.expSe, 1, false)}，几年的历史估不准因子溢价，这个数只适合比较股票之间的风险暴露。短期排序预测请看“预测结果”。</p></section>
+   <section class="card"><h3>滚动因子暴露</h3><p class="note">用过去 243 个交易日的日收益滚动回归。曲线明显漂移，说明公司风格在变。</p><div id="c-roll"></div></section>
+   <section class="card"><h3>因子累计收益</h3><div id="c-fac"></div><div class="scroll" style="margin-top:12px" id="c-fst"></div></section>
+   <section class="card"><h3>当前分组</h3><p class="note">规模按中位数分两组，特征按 30% 和 70% 分位分三组。每月末重新分组，组内按流通市值加权，两边相减得到因子收益。</p><div class="seg" id="c-gs" style="margin-bottom:10px">${[['bm', '账面市值比 → SMB、HML'], ['op', '营业利润率 → RMW'], ['inv', '总资产增速 → CMA'], ['mom', '12 个月动量 → UMD']].map(([k, n], i) => `<button class="b s" data-k="${k}" aria-pressed="${!i}">${n}</button>`).join('')}</div><div id="c-grid"></div></section>`;
+  document.querySelectorAll('#c-out tr.go').forEach(t => t.onclick = () => { S.model = t.dataset.m; runClassic(); });
+  Chart.hbar($('c-con'), { rows: [{ name: 'α', v: r.alphaAnn }, ...r.names.map((n, i) => ({ name: n, v: r.contrib[i] }))], fmt: v => pc(v, 1) });
+  const rl = Classic.rolling(p, ff, s, S.model, Math.max(a, 0), b); if (rl.length > 3) Chart.line($('c-roll'), { x: rl.map(z => iso(p.cal[z.t])), series: r.names.map((n, i) => ({ name: n, color: FC[n], v: rl.map(z => z.b[i]) })), zero: true }); else $('c-roll').innerHTML = '<p class="note">这段时间不足一年，画不出滚动曲线。</p>';
+  const md = Classic.MODELS[S.model], ks = md.f.map(k => k === 'SMB' ? md.smb : k), t1 = Math.max(ff.from, a), days = []; for (let t = t1; t <= b; t++) days.push(t);
+  Chart.line($('c-fac'), { x: days.map(t => iso(p.cal[t])), series: ks.map((k, i) => { let v = 1; return { name: md.f[i], color: FC[md.f[i]], v: days.map(t => { if (!M.ok(ff.F[k][t])) return NaN; v *= 1 + ff.F[k][t]; return v - 1; }) }; }), zero: true, fmt: v => (v * 100).toFixed(0) + '%' });
+  const fr0 = ks.map(k => days.map(t => ff.F[k][t]));
+  $('c-fst').innerHTML = `<table><thead><tr><th>因子</th><th class="n">年化均值</th><th class="n">年化波动</th><th class="n">t 值</th>${md.f.map(f => `<th class="n">与 ${f} 相关</th>`).join('')}</tr></thead><tbody>${md.f.map((f, i) => { const v = fr0[i].filter(M.ok), m = M.mean(v), sd = M.std(v); return `<tr><td>${f}</td><td class="n">${sp(m * 243, 1)}</td><td class="n">${pc(sd * Math.sqrt(243), 1, false)}</td><td class="n">${nf(m / sd * Math.sqrt(v.length))}</td>${fr0.map(w => `<td class="n">${nf(M.corr(fr0[i], w))}</td>`).join('')}</tr>`; }).join('')}</tbody></table>`;
+  const grid = k => { const g = ff.last[k].g, lb = { bm: ['成长（低 B/M）', '中性', '价值（高 B/M）'], op: ['低盈利', '中性', '高盈利'], inv: ['保守（低增速）', '中性', '激进（高增速）'], mom: ['输家', '中性', '赢家'] }[k]; $('c-grid').innerHTML = `<div class="grid23"><div class="h"></div>${lb.map(x => `<div class="h">${x}</div>`).join('')}${g.map((row, i) => `<div class="h">${i ? '大盘' : '小盘'}</div>${row.map(c => `<div><b>${c.length} 只</b>${c.slice().sort((x, y) => y.w - x.w).map(e => e.i < p.S.length && p.S[e.i].code === s.code ? `<b style="display:inline;color:var(--ac)">${esc(p.S[e.i].name)}</b>` : esc(p.S[e.i].name)).join('、')}</div>`).join('')}`).join('')}</div>`; };
+  grid('bm'); $('c-gs').onclick = e => { const q = e.target.closest('button'); if (!q) return; document.querySelectorAll('#c-gs button').forEach(z => z.setAttribute('aria-pressed', z === q)); grid(q.dataset.k); };
+}
+suggest('c-code', () => runClassic()); $('c-run').onclick = runClassic; for (const i of ['c-freq', 'c-mkt', 'c-rf', 'c-a', 'c-b']) $(i).onchange = runClassic;
+
+// ---- 股票数据 ----
+const PERS = [['近 1 月', 30], ['近 3 月', 91], ['近 6 月', 182], ['近 1 年', 365], ['近 3 年', 1096], ['近 5 年', 1826], ['近 10 年', 3652], ['上市以来', 0]];
+$('d-per').innerHTML = PERS.map(([n, d]) => `<button class="b s" data-d="${d}">${n}</button>`).join('');
+const setPer = d => { const t = DATA.today(); $('d-b').value = iso(t); $('d-a').value = d ? iso(DATA.shift(t, -d)) : '1990-12-19'; document.querySelectorAll('#d-per button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.d === d)); }; setPer(365);
+$('d-per').onclick = e => { const b = e.target.closest('button'); if (!b) return; setPer(+b.dataset.d); if (S.q.length || $('d-code').value) refreshQ(); };
+for (const i of ['d-a', 'd-b']) $(i).onchange = () => document.querySelectorAll('#d-per button').forEach(b => b.setAttribute('aria-pressed', false));
+function demoQuery(code, a, b) { const raw = S.raws.find(r => r.code === code); if (!raw) throw new Error('模拟数据里没有这个代码，可选 900001 到 900048'); const ix = raw.d.map((d, i) => i).filter(i => raw.d[i] >= a && raw.d[i] <= b); if (!ix.length) throw new Error('这个区间没有数据'); const g = v => ix.map(i => v[i]), k = { d: g(raw.d), o: g(raw.k.o), c: g(raw.k.c), h: g(raw.k.h), l: g(raw.k.l), v: g(raw.k.v), to: g(raw.k.to), amt: g(raw.k.amt), ex: ix.map(() => '') }, j = ix[ix.length - 1]; return { code, name: raw.name, ind: raw.ind, k, r: k.c.map((c, i) => i ? c / k.c[i - 1] - 1 : 0), f: ix.map(() => 1), ev: 0, miss: 0, val: { pe: raw.pe[j], pb: raw.pb[j], mc: raw.mc[j] }, pe: g(raw.pe), pb: g(raw.pb), fin: raw.fin.filter(x => x.ann <= b).slice(-10) }; }
+async function fetchQ(code) { const a = DATA.d8($('d-a').value), b = DATA.d8($('d-b').value); if (!a || !b || a >= b) throw new Error('开始日期要早于结束日期'); return S.demo ? demoQuery(code, a, b) : DATA.query(code, a, b); }
+async function runQuery(code) { code = typeof code === 'string' ? code : await resolve('d-code'); if (!code) return msg('d-msg', '没有找到这只股票，请输入 6 位代码、完整名称或拼音首字母。'); if (S.q.length >= 5 && !S.q.some(x => x.code === code)) return msg('d-msg', '最多同时对比 5 只，先移除一只。'); msg('d-msg', `正在获取 ${esc(code)}`, true); try { const r = await fetchQ(code); S.q = [r, ...S.q.filter(x => x.code !== code)]; msg('d-msg', ''); $('d-code').value = ''; if (S.q.length > 1) await refreshQ(); else drawQ(); } catch (e) { msg('d-msg', `没有拿到 ${esc(code)} 的数据：${esc(e.message)}`); } }
+async function refreshQ() { const t = $('d-code').value.trim(); if (!S.q.length) return t ? runQuery() : null; msg('d-msg', '正在更新', true); const out = [], bad = []; for (const x of S.q) try { out.push(await fetchQ(x.code)); } catch (e) { bad.push(`${x.name}：${e.message}`); } if (out.length) S.q = out; msg('d-msg', bad.length ? esc(bad.join('；')) : ''); drawQ(); }
+suggest('d-code', c => runQuery(c)); $('d-run').onclick = () => $('d-code').value.trim() ? runQuery() : refreshQ();
+function bucket(q) { const n = q.k.d.length, md = n <= 260 ? 'D' : n <= 1300 ? 'W' : 'M', out = []; let key = null; for (let i = 0; i < n; i++) { const d = q.k.d[i], f = q.f[i], kk = md === 'D' ? d : md === 'M' ? Math.floor(d / 100) : Math.floor((Date.parse(iso(d)) / 864e5 + 3) / 7), b = { d: iso(d), o: q.k.o[i] * f, c: q.k.c[i] * f, h: q.k.h[i] * f, l: q.k.l[i] * f, v: q.k.v[i] }; if (kk !== key) { out.push(b); key = kk; } else { const z = out[out.length - 1]; z.d = b.d; z.c = b.c; z.h = Math.max(z.h, b.h); z.l = Math.min(z.l, b.l); z.v += b.v; } } return { b: out, md }; }
+function drawQ() {
+  $('d-chips').innerHTML = S.q.map(x => `<span class="chip">${esc(x.name)} ${esc(x.code)}<button data-c="${esc(x.code)}" aria-label="移除 ${esc(x.name)}">×</button></span>`).join('');
+  document.querySelectorAll('#d-chips button').forEach(b => b.onclick = () => { S.q = S.q.filter(x => x.code !== b.dataset.c); S.q.length ? drawQ() : ($('d-out').innerHTML = '', $('d-chips').innerHTML = ''); });
+  const q = S.q[0], n = q.k.d.length, nav = z => { let v = 1; return z.r.map((r, i) => i ? v *= 1 + r : 1); }, st = S.q.map(z => { const v = nav(z); return { z, v, p: M.perf(v), to: M.mean(z.k.to) }; }), { b, md } = bucket(q), inP = S.p && S.p.S.some(s => s.code === q.code), a = st[0], f8 = q.fin.slice(-8).reverse();
+  $('d-out').innerHTML = `<section class="card"><h2>${esc(q.name)} ${esc(q.code)}${q.ind ? `　<span class="mu" style="font-size:14px;font-weight:400">${esc(q.ind)}</span>` : ''}</h2>
+   <div class="kv"><div><span>收盘价（${iso(q.k.d[n - 1])}）</span><b>${nf(q.k.c[n - 1])}</b></div><div><span>区间总回报（含分红）</span><b class="${cl(a.p.tot)}">${pc(a.p.tot)}</b></div><div><span>年化波动</span><b>${pc(a.p.vol, 1, false)}</b></div><div><span>最大回撤</span><b>${pc(a.p.dd, 1)}</b></div>${q.val ? `<div><span>市盈率 TTM</span><b>${nf(q.val.pe, 1)}</b></div><div><span>市净率</span><b>${nf(q.val.pb)}</b></div><div><span>总市值</span><b>${yi(q.val.mc)}</b></div>` : ''}</div>
+   <div class="row"><button class="b s" id="d-csv">导出 CSV</button><button class="b s" id="d-ff">做三因子 / 五因子回归</button>${inP || S.demo ? '' : '<button class="b s" id="d-add">加入股票池</button>'}</div>
+   <h3 style="margin-top:16px">${{ D: '日', W: '周', M: '月' }[md]} K 线（按比例前复权）</h3><div id="d-k"></div><p class="note">共 ${n} 个交易日${q.ev ? `，含 ${q.ev} 次除权除息` : ''}${q.miss ? `，其中 ${q.miss} 次方案无法识别，未做复权` : ''}。区间较长时自动合并成周线或月线。</p></section>
+   ${S.q.length > 1 ? `<section class="card"><h3>对比（起点 = 1）</h3><div id="d-cmp"></div><div class="scroll"><table><thead><tr><th>股票</th><th class="n">总回报</th><th class="n">年化</th><th class="n">波动</th><th class="n">最大回撤</th><th class="n">日均换手</th></tr></thead><tbody>${st.map(x => `<tr><td>${esc(x.z.name)}</td><td class="n">${sp(x.p.tot, 1)}</td><td class="n">${x.v.length > 120 ? sp(x.p.ann, 1) : '不足半年'}</td><td class="n">${pc(x.p.vol, 1, false)}</td><td class="n">${pc(x.p.dd, 1)}</td><td class="n">${nf(x.to)}%</td></tr>`).join('')}</tbody></table></div></section>` : ''}
+   ${q.pe && q.pe.some(M.ok) ? `<div class="two"><section class="card"><h3>市盈率 TTM</h3><div id="d-pe"></div></section><section class="card"><h3>市净率</h3><div id="d-pb"></div></section></div>` : ''}
+   ${f8.length ? `<section class="card"><h3>最近财报</h3><div class="scroll"><table><thead><tr><th>报告期</th><th>公告日</th><th class="n">营业收入</th><th class="n">同比</th><th class="n">净利润</th><th class="n">同比</th><th class="n">ROE</th><th class="n">毛利率</th><th class="n">资产负债率</th></tr></thead><tbody>${f8.map(x => `<tr><td>${iso(x.rep)}</td><td>${x.ann ? iso(x.ann) : '无'}</td><td class="n">${yi(x.rev)}</td><td class="n">${sp(x.revY / 100, 1)}</td><td class="n">${yi(x.np)}</td><td class="n">${sp(x.npY / 100, 1)}</td><td class="n">${nf(x.roe)}${M.ok(x.roe) ? '%' : ''}</td><td class="n">${nf(x.gm, 1)}${M.ok(x.gm) ? '%' : ''}</td><td class="n">${nf(x.lev, 1)}${M.ok(x.lev) ? '%' : ''}</td></tr>`).join('')}</tbody></table></div><p class="note" style="margin-top:8px">金额为年初至报告期的累计数。</p></section>` : ''}
+   <section class="card"><h3>最近 15 个交易日</h3><div class="scroll"><table><thead><tr><th>日期</th><th class="n">开盘</th><th class="n">最高</th><th class="n">最低</th><th class="n">收盘</th><th class="n">涨跌幅</th><th class="n">换手率</th><th class="n">成交额</th></tr></thead><tbody>${q.k.d.map((d, i) => i).slice(-15).reverse().map(i => `<tr><td>${iso(q.k.d[i])}</td><td class="n">${nf(q.k.o[i])}</td><td class="n">${nf(q.k.h[i])}</td><td class="n">${nf(q.k.l[i])}</td><td class="n">${nf(q.k.c[i])}</td><td class="n">${i ? sp(q.r[i]) : '无'}</td><td class="n">${nf(q.k.to[i])}%</td><td class="n">${yi(q.k.amt[i] * 1e4)}</td></tr>`).join('')}</tbody></table></div></section>`;
+  Chart.candle($('d-k'), { b }); const xs = q.k.d.map(iso);
+  if (S.q.length > 1) { const all = [...new Set(S.q.flatMap(z => z.k.d))].sort((x, y) => x - y); Chart.line($('d-cmp'), { x: all.map(iso), series: st.map((x, i) => { const m = new Map(x.z.k.d.map((d, j) => [d, x.v[j]])); let l = NaN; return { name: x.z.name, color: COL[i], v: all.map(d => l = m.has(d) ? m.get(d) : l) }; }) }); }
+  if ($('d-pe')) { Chart.line($('d-pe'), { x: xs, h: 190, series: [{ name: '市盈率', color: COL[0], v: q.pe }], fmt: v => v.toFixed(1) }); Chart.line($('d-pb'), { x: xs, h: 190, series: [{ name: '市净率', color: COL[0], v: q.pb }] }); }
+  $('d-csv').onclick = () => save(`${q.code}_${q.name}_${q.k.d[0]}_${q.k.d[n - 1]}.csv`, [['date', 'open', 'high', 'low', 'close', 'volume_lot', 'amount_10k', 'turnover_pct', 'return_adj', 'close_adj', 'pe_ttm', 'pb'], ...q.k.d.map((d, i) => [iso(d), q.k.o[i], q.k.h[i], q.k.l[i], q.k.c[i], q.k.v[i], q.k.amt[i], q.k.to[i], i ? q.r[i].toFixed(6) : '', (q.k.c[i] * q.f[i]).toFixed(4), q.pe && M.ok(q.pe[i]) ? q.pe[i] : '', q.pb && M.ok(q.pb[i]) ? q.pb[i] : ''])]);
+  $('d-ff').onclick = () => { $('c-code').value = q.code; go('classic'); runClassic(); scrollTo(0, 0); };
+  if ($('d-add')) $('d-add').onclick = async e => { if (!S.p) return msg('d-msg', '股票池还在加载，稍后再加。'); e.target.disabled = true; e.target.textContent = '正在加入'; try { await addToPool(q.code); e.target.textContent = '已加入股票池'; } catch (err) { e.target.textContent = '加入失败，重试'; e.target.disabled = false; } };
+}
+function save(name, rows) { const t = '\ufeff' + rows.map(r => r.map(c => { const s = String(c ?? ''); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; }).join(',')).join('\n'), a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([t], { type: 'text/csv;charset=utf-8' })); a.download = name.replace(/[*\\/:?"<>|]/g, ''); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
+
+// ---- 自建多因子 ----
+$('b-pre').innerHTML = Object.keys(PRE).map(k => `<button class="b s" data-k="${k}">${k}</button>`).join('') + '<button class="b s" data-k="*">全选</button><button class="b s" data-k="">清空</button>';
+$('b-pre').onclick = e => { const b = e.target.closest('button'); if (!b) return; S.ids = new Set(b.dataset.k === '*' ? FACTORS.map(f => f.id) : PRE[b.dataset.k] || []); drawPick(); };
+const MD = { equal: '每个因子权重相同，方向按学术研究的常见结论（表中“预期方向”）。不需要训练，最不容易过拟合。', manual: '在因子列表里给每个因子填权重。正数表示按预期方向使用，负数表示反着用。', ic: '每一期用过去若干期的平均 IC 做权重，方向也由数据决定。', icir: '和 IC 加权类似，再除以 IC 的波动，偏好稳定的因子。', ridge: '把过去若干期的收益对全部因子一起回归，能处理因子之间的重叠；λ 越大，权重压得越平。' };
+function drawPick() {
+  const man = $('b-m').value === 'manual', cats = [...new Set(FACTORS.map(f => f.cat))], open = new Set([...document.querySelectorAll('#b-cats details')].filter(d => d.open).map(d => d.dataset.c)), first = !document.querySelector('#b-cats details');
+  $('b-cats').innerHTML = cats.map((c, i) => { const fs = FACTORS.filter(f => f.cat === c), on = fs.filter(f => S.ids.has(f.id)).length; return `<details class="cat" data-c="${c}" ${first ? i < 2 ? 'open' : '' : open.has(c) ? 'open' : ''}><summary>${c}<span>${fs.length} 个，已选 ${on}</span></summary><div class="scroll"><table class="ft"><thead><tr><th></th><th>因子</th><th class="d">算法</th><th>预期方向</th><th class="n">平均 IC</th><th class="n">t 值</th>${man ? '<th class="n">权重</th>' : ''}</tr></thead><tbody>${fs.map(f => { const h = S.hl && S.hl[f.id]; return `<tr><td><input type="checkbox" id="f-${f.id}" data-f="${f.id}" ${S.ids.has(f.id) ? 'checked' : ''}></td><td><label for="f-${f.id}">${f.name}</label></td><td class="d">${f.desc}</td><td>${f.dir > 0 ? '越高越好' : '越低越好'}</td><td class="n">${h && M.ok(h.mean) ? nf(h.mean, 3) : '无'}</td><td class="n">${h && M.ok(h.t) ? Math.abs(h.t) >= 1.96 ? `<b>${nf(h.t, 1)}</b>` : nf(h.t, 1) : '无'}</td>${man ? `<td class="n"><input type="number" step="0.5" data-w="${f.id}" value="${S.man[f.id] ?? 1}" aria-label="${f.name}权重"></td>` : ''}</tr>`; }).join('')}</tbody></table></div></details>`; }).join('');
+  drawEq(); $('b-lamw').hidden = $('b-m').value !== 'ridge'; $('b-mdesc').textContent = MD[$('b-m').value] + (['ic', 'icir', 'ridge'].includes($('b-m').value) ? ' 至少积累 12 期（60 日预测为 6 期）后才开始出预测。' : '');
+}
+const term = (id, w) => `<span class="k">${FMAP[id].name}</span>`;
+function drawEq() { const ids = FACTORS.filter(f => S.ids.has(f.id)).map(f => f.id); $('b-eq').innerHTML = ids.length ? `<i>得分</i> = ${ids.map((id, i) => `${i ? ' + ' : ''}<i>w</i><sub>${i + 1}</sub>·${term(id)}`).join('')}` : '还没有选择因子'; document.querySelectorAll('#b-pre button').forEach(b => { const v = b.dataset.k === '*' ? FACTORS.map(f => f.id) : PRE[b.dataset.k]; b.setAttribute('aria-pressed', !!v && v.length === S.ids.size && v.every(x => S.ids.has(x))); }); }
+$('b-cats').onchange = e => { const t = e.target; if (t.dataset.f) { t.checked ? S.ids.add(t.dataset.f) : S.ids.delete(t.dataset.f); drawEq(); const d = t.closest('details'); d.querySelector('summary span').textContent = `${d.querySelectorAll('[data-f]').length} 个，已选 ${d.querySelectorAll('[data-f]:checked').length}`; } if (t.dataset.w) S.man[t.dataset.w] = Number.isFinite(+t.value) ? +t.value : 1; };
+$('b-m').onchange = drawPick; $('b-run').onclick = () => runModel(false);
+async function runModel(auto) {
+  if (!S.p) return void ($('b-msg').textContent = '股票池还在加载'); const ids = FACTORS.filter(f => S.ids.has(f.id)).map(f => f.id); if (!ids.length) return void ($('b-msg').textContent = '先至少选一个因子');
+  const p = S.p, H = +$('b-H').value, neu = $('b-neu').checked, bt = $('b-run'); bt.disabled = true;
+  try {
+    if (!S.D || S.D.H !== H || S.Dp !== p) { const D = await Multi.compute(p, H, async q => { $('b-msg').textContent = `正在计算因子 ${Math.round(q * 100)}%`; if (auto) prog(.82 + .18 * q, '正在计算因子'); await tick0(); }); if (p !== S.p) return; S.D = D; S.Dp = p; S.Z = null; }
+    if (!S.Z || S.neu !== neu) { S.Z = Multi.zall(S.D, neu); S.neu = neu; S.hl = Multi.health(S.D, S.Z); }
+    S.res = Multi.run(p, S.D, S.Z, { ids, method: $('b-m').value, manual: { ...S.man }, L: Math.max(12, +$('b-L').value || 36), lambda: Math.max(.001, +$('b-lam').value || .1), cost: Math.max(0, +$('b-cost').value || 0) / 100, groups: +$('b-G').value });
+    $('b-msg').textContent = ''; drawPick(); drawCorr(ids); if (!auto || !S.sel || !p.S.some(s => s.code === S.sel)) S.sel = S.sel && p.S.some(s => s.code === S.sel) ? S.sel : S.res.pred ? p.S[S.res.pred[0].i].code : null; drawPred(); if (!auto) { go('pred'); scrollTo(0, 0); }
+  } catch (e) { $('b-msg').textContent = '计算出错：' + e.message; throw e; } finally { bt.disabled = false; }
+}
+function drawCorr(ids) { $('b-corr-c').hidden = ids.length < 2; if (ids.length < 2) return; const show = ids.slice(0, 16), Z = S.Z, c = show.map(a => show.map(b => M.mean(S.D.ts.map((_, k) => Z[a][k] && Z[b][k] ? M.corr(Z[a][k], Z[b][k]) : NaN)))); $('b-corr').innerHTML = `<table class="heat"><thead><tr><th></th>${show.map(a => `<th>${FMAP[a].name}</th>`).join('')}</tr></thead><tbody>${c.map((r, i) => `<tr><th>${FMAP[show[i]].name}</th>${r.map((v, j) => `<td style="background:rgba(var(${v >= 0 ? '--pos' : '--neg'}),${i === j ? 0 : (Math.abs(v) * .6).toFixed(2)})">${i === j ? '' : nf(v)}</td>`).join('')}</tr>`).join('')}</tbody></table>${ids.length > 16 ? '<p class="note">只显示前 16 个因子。</p>' : ''}`; }
+
+// ---- 预测结果 ----
+function drawPred() {
+  const r = S.res, p = S.p, out = $('p-out'); if (!r || !r.pred || !r.bt) { out.innerHTML = '<section class="card"><h2>还没有预测</h2><p>历史长度不够训练。请缩短预测周期、把权重改成等权，或加载更长的历史。</p></section>'; return; }
+  const s = r.stats, B = r.bt, G = r.cfg.groups, top = M.perf(B.net), ew = M.perf(B.ew), bot = M.perf(B.nav[G - 1]), bx = B.bx && B.bx.every(M.ok) ? M.perf(B.bx) : null, rf = .015, strong = s.icT >= 1.96 && s.bT >= 1.96, weak = !(s.shrink > 0);
+  const verdict = weak ? '这个模型在样本外没有表现出可靠的预测能力，所以预测超额收益按 0 处理。下面的排名只反映因子得分，不代表看涨或看跌。' : strong ? '样本外的排序能力在统计上显著。但单只股票的不确定性仍然远大于预测值，适合分散持有一组，不适合押一只。' : '样本外有一点排序能力，但还不够稳定，预测值已经按不确定程度打了折扣。';
+  const P0 = (n, q, c, sh = 0) => `<tr><td>${n}</td><td class="n">${sp(q.ann, 1)}</td><td class="n">${pc(q.vol, 1, false)}</td><td class="n">${nf(q.sharpe(sh))}</td><td class="n">${pc(q.dd, 1)}</td></tr>`;
+  out.innerHTML = `<section class="card"><h2>未来 ${r.H} 个交易日预测</h2><p>${verdict}</p><div class="eq"><i>得分</i> = ${r.ids.map((id, i) => ({ id, w: r.wL[i] })).sort((a, b) => Math.abs(b.w) - Math.abs(a.w)).slice(0, 14).map((x, i) => `${x.w < 0 ? ' − ' : i ? ' + ' : ''}${Math.abs(x.w).toFixed(2)}·${term(x.id)}`).join('')}${r.ids.length > 14 ? ' + …' : ''}</div>
+   <div class="kv"><div><span>样本外平均 IC</span><b>${nf(s.icM, 3)}</b></div><div><span>IC 的 t 值</span><b>${nf(s.icT)}</b></div><div><span>IC 为正的比例</span><b>${pc(s.pos, 0, false)}</b></div><div><span>样本外期数</span><b>${s.n}</b></div><div><span>可信度折扣后保留</span><b>${pc(s.shrink, 0, false)}</b></div></div><p class="note">信号日 ${iso(p.cal[r.tL])}，按下一交易日收盘成交计算。预测的是相对股票池平均的超额收益，不是涨跌本身。${S.demo ? '<b>当前是模拟数据。</b>' : ''}</p></section>
+   <section class="card"><div class="row" style="margin-bottom:8px"><label class="f">查看单只股票<select id="p-sel">${r.pred.map(q => `<option value="${esc(p.S[q.i].code)}">${q.rank}. ${esc(p.S[q.i].name)} ${esc(p.S[q.i].code)}</option>`).join('')}</select></label></div><div id="p-one"></div></section>
+   <section class="card"><div class="row" style="justify-content:space-between"><h2>全部排名</h2><button class="b s" id="p-csv">导出 CSV</button></div><div class="scroll" style="max-height:520px;overflow:auto"><table><thead><tr><th class="n">排名</th><th>股票</th><th>行业</th><th class="n">组</th><th class="n">得分</th><th class="n">原始预测</th><th class="n">折扣后预测</th><th class="n">80% 区间</th><th class="n">跑赢平均的概率</th></tr></thead><tbody id="p-tb"></tbody></table></div><p class="note" style="margin-top:8px">第 1 组得分最高。“原始预测”直接用历史平均斜率，“折扣后预测”再按统计可信度缩小。</p></section>
+   <section class="card"><h2>滚动回测</h2><p class="note">每 ${r.H} 个交易日换仓，等权持有第 1 组，扣除 ${pc(r.cfg.cost, 2, false)} 双边成本，平均每次换掉 ${pc(B.turn, 0, false)}。每一期的权重只用当时已经兑现的数据。</p><div id="p-nav"></div>
+    <div class="scroll" style="margin-top:10px"><table><thead><tr><th>组合</th><th class="n">年化收益</th><th class="n">年化波动</th><th class="n">夏普</th><th class="n">最大回撤</th></tr></thead><tbody>${P0('第 1 组（扣成本）', top, 0, rf)}${P0('股票池等权', ew, 0, rf)}${P0(`第 ${G} 组（得分最低）`, bot, 0, rf)}${bx ? P0('沪深300（不含分红）', bx, 0, rf) : ''}</tbody></table></div><p class="note" style="margin-top:8px"><b>绝对收益偏乐观。</b>股票池用的是今天还在的公司，退市和被剔除的没有算进来。看第 1 组和“股票池等权”的差距更有意义，因为两边受到的影响相近。</p></section>
+   <div class="two"><section class="card"><h3>各组年化超额收益</h3><div id="p-g"></div><p class="note">从第 1 组到第 ${G} 组依次下降，说明排序有效；忽高忽低说明主要是噪音。未扣成本。</p></section><section class="card"><h3>每期 IC 和累计均值</h3><div id="p-ic"></div><p class="note">橙线是到当时为止的平均 IC。</p></section></div>`;
+  $('p-tb').innerHTML = r.pred.map(q => { const k = p.S[q.i]; return `<tr class="go ${k.code === S.sel ? 'hit' : ''}" data-c="${esc(k.code)}"><td class="n">${q.rank}</td><td>${esc(k.name)}　<span class="mu">${esc(k.code)}</span></td><td>${esc(k.ind)}</td><td class="n">${q.g}</td><td class="n">${nf(q.z)}</td><td class="n">${sp(q.raw)}</td><td class="n">${sp(q.mu)}</td><td class="n">${pc(q.lo, 1)} 至 ${pc(q.hi, 1)}</td><td class="n">${pc(q.p, 1, false)}</td></tr>`; }).join('');
+  $('p-tb').onclick = e => { const t = e.target.closest('tr'); if (t) one(t.dataset.c, true); }; $('p-sel').onchange = e => one(e.target.value);
+  $('p-csv').onclick = () => save(`多因子预测_${p.cal[r.tL]}_${r.H}日${S.demo ? '_模拟数据' : ''}.csv`, [['rank', 'code', 'name', 'industry', 'group', 'score', 'pred_raw', 'pred_shrunk', 'lo80', 'hi80', 'prob_beat_mean', ...r.ids], ...r.pred.map(q => [q.rank, p.S[q.i].code, p.S[q.i].name, p.S[q.i].ind, q.g, q.z.toFixed(4), q.raw.toFixed(5), q.mu.toFixed(5), q.lo.toFixed(5), q.hi.toFixed(5), q.p.toFixed(4), ...q.con.map(v => v.toFixed(4))])]);
+  const x = B.days.map(t => iso(p.cal[t])); Chart.line($('p-nav'), { x, h: 300, series: [{ name: '第 1 组（扣成本）', color: COL[0], v: B.net }, { name: '股票池等权', color: COL[1], v: B.ew }, { name: `第 ${G} 组`, color: COL[2], v: B.nav[G - 1] }, ...(bx ? [{ name: '沪深300', color: 'var(--mut)', v: B.bx, dash: 1 }] : [])] });
+  Chart.bars($('p-g'), { x: B.yG.map((_, i) => `第 ${i + 1} 组`.replace(/ /g, G > 5 ? '' : ' ')), v: B.yG, fmt: v => pc(v, 1), labels: true, h: 210, colors: B.yG.map(v => v >= 0 ? 'var(--up)' : 'var(--dn)') });
+  let c = 0, m = 0; Chart.bars($('p-ic'), { x: r.per.map(q => iso(p.cal[q.t])), v: r.per.map(q => q.ic), h: 210, fmt: v => v.toFixed(2), line: r.per.map(q => { if (M.ok(q.ic)) { c += q.ic; m++; } return c / m; }) });
+  one(S.sel);
+}
+function one(code, scroll) {
+  const r = S.res, p = S.p, q = r.pred.find(z => p.S[z.i].code === code) || r.pred[0], k = p.S[q.i]; S.sel = k.code; $('p-sel').value = k.code; document.querySelectorAll('#p-tb tr').forEach(t => t.classList.toggle('hit', t.dataset.c === k.code));
+  $('p-one').innerHTML = `<h2>${esc(k.name)} ${esc(k.code)}</h2><div class="kv"><div><span>排名</span><b>${q.rank} / ${q.n}</b></div><div><span>分组</span><b>第 ${q.g} 组</b></div><div><span>预测超额收益</span><b class="${cl(q.mu)}">${pc(q.mu)}</b></div><div><span>80% 区间</span><b>${pc(q.lo, 1)} 至 ${pc(q.hi, 1)}</b></div><div><span>跑赢平均的概率</span><b>${pc(q.p, 1, false)}</b></div></div><h3>得分构成</h3><div id="p-con"></div><p class="note" style="margin-top:6px">各因子相加等于总得分 ${nf(q.z)}（相差一个很小的截面均值）。正数把排名往上推，负数往下拉。</p>`;
+  Chart.hbar($('p-con'), { rows: r.ids.map((id, i) => ({ name: FMAP[id].name, v: q.con[i] })).sort((a, b) => Math.abs(b.v) - Math.abs(a.v)).slice(0, 12), fmt: v => (v > 0 ? '+' : '') + v.toFixed(2) }); if (scroll) $('p-sel').closest('section').scrollIntoView({ block: 'start' });
+}
+
+// ---- 方法说明 ----
+$('doc').innerHTML = `<h2>方法说明</h2>
+<h3>三因子和五因子</h3><p>${eqOf('ff3')}　（Fama-French 1993）<br>${eqOf('ff5')}　（Fama-French 2015）</p>
+<p>每月末把股票池按规模中位数和特征 30%、70% 分位做 2×3 分组，组内按流通市值加权。HML = 高 B/M − 低 B/M，RMW = 高营业利润率 − 低营业利润率，CMA = 低总资产增速 − 高总资产增速。三因子的 SMB 来自 B/M 分组，五因子的 SMB 是三套分组的平均。与原文不同：这里每月调仓而不是每年 6 月，范围是所选股票池而不是全市场，并且没有剔除金融股。</p>
+<h3>多因子预测</h3><p>1. 每个信号日计算因子值，用中位数 ±3 倍 MAD 去极值，再在截面上标准化。缺失值取平均。<br>2. 按所选方式合成得分，权重只用当时已经兑现的历史收益。<br>3. 样本外平均斜率 b 乘以得分得到原始预测，再乘以 1 − 1/t² 打折；t 不超过 1 时预测归零。<br>4. 区间和概率来自样本外残差的标准差，按正态分布近似。</p>
+<h3>数据</h3><p>日线、换手率来自腾讯财经，估值、市值和财报来自东方财富。涨跌幅按除权后的昨收价计算，含分红。财报从公告日起才使用，避免提前看到未来。估值数据从 2018 年开始，所以建模最早从 2019 年起。数据在浏览器里缓存 4 小时。</p>
+<h3>使用时要注意</h3><p>股票池由今天仍在交易的公司组成，回测收益会偏高。反复换因子直到回测好看，得到的多半是巧合。模型不知道停牌、涨跌停买不进、突发消息这些情况。</p>`;
+
+// ---- 启动 ----
+$('c-code').value = '600519'; drawPick(); runClassic();
+if (/[?#&]demo/.test(location.href)) useDemo(); else loadPool(BASE, 5, '均衡池');
+
+})();</script></body></html>
